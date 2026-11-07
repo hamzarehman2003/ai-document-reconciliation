@@ -144,6 +144,30 @@ export type MatchCase = {
 
 export type Verdict = "clear" | "needs_review" | "waiting" | "approved" | "rejected";
 
+/** The part of a comparison row a problem is about. */
+export type LineCell = "item" | "billed" | "billed_price" | "billed_total";
+
+/** One item of an invoice: ordered (PO), received (all receipts), billed (invoice).
+ * null = not known yet (no PO or receipt) or not on that document. */
+export type LineRow = {
+  sku: string | null;
+  description: string;
+  invoice_position: number | null;
+  ordered: string | null;
+  order_price: string | null;
+  received: string | null;
+  billed: string | null;
+  billed_price: string | null;
+  billed_total: string | null;
+  problems: { cell: LineCell; code: string; message: string }[];
+};
+
+export type LineComparison = {
+  has_purchase_order: boolean;
+  has_goods_receipts: boolean;
+  rows: LineRow[];
+};
+
 /** An amount in one currency: currencies are never added together. */
 export type AmountByCurrency = {
   currency: string;
@@ -237,6 +261,11 @@ export async function getHistory(documentId: number): Promise<AuditEvent[]> {
 export async function getMatchCaseForInvoice(invoiceId: number): Promise<MatchCase | null> {
   const cases = await getJson<MatchCase[]>(`/api/match-cases?invoice_id=${invoiceId}`);
   return cases[0] ?? null;
+}
+
+/** A match case line by line, for the comparison table. */
+export async function getMatchCaseLines(caseId: number): Promise<LineComparison> {
+  return getJson<LineComparison>(`/api/match-cases/${caseId}/lines`);
 }
 
 /** Recently checked invoices first (up to 200, enough for the demo). */

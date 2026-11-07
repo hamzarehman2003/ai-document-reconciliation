@@ -24,6 +24,7 @@ Interactive docs: http://localhost:8001/docs
 | GET | `/api/jobs?status=…` | Background jobs: queued, running, done or failed, with attempts and last error |
 | GET | `/api/match-cases?status=…&invoice_id=…` | 3-way match cases (one per invoice) with the problems found |
 | GET | `/api/match-cases/{id}` | One case with its invoice, purchase order and goods receipt |
+| GET | `/api/match-cases/{id}/lines` | The case line by line: each item ordered, received and billed, with the problems on its values |
 | POST | `/api/match-cases/refresh` | Check every invoice again (after changing rules or tolerances) |
 | POST | `/api/match-cases/{id}/decision` | Approve (OK to pay), reject or reopen, with a note |
 | PATCH | `/api/documents/{id}/fields` | Correct a value the AI misread; the 3-way match is checked again |

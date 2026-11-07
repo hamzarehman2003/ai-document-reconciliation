@@ -28,13 +28,19 @@ type Props = {
   onSelectField: (field: string) => void;
   /** Changes after a value was corrected: check the match again. */
   refreshKey: number;
+  /** Told about every newly loaded version of the case (e.g. for the line table). */
+  onCaseChange?: (matchCase: MatchCase | null) => void;
 };
 
 /** The invoice checked against its purchase order and goods receipts, and the decision. */
-export function MatchPanel({ invoiceId, onSelectField, refreshKey }: Props) {
+export function MatchPanel({ invoiceId, onSelectField, refreshKey, onCaseChange }: Props) {
   const [matchCase, setMatchCase] = useState<MatchCase | null>(null);
   const [history, setHistory] = useState<AuditEvent[]>([]);
   const [error, setError] = useState(false);
+
+  useEffect(() => {
+    onCaseChange?.(matchCase);
+  }, [matchCase, onCaseChange]);
 
   useEffect(() => {
     let cancelled = false;

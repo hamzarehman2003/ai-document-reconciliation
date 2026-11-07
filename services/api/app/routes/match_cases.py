@@ -7,7 +7,12 @@ from sqlalchemy.orm import selectinload
 from app.auth import CurrentUserDep
 from app.db import SessionDep
 from app.models import MatchCase, MatchStatus
-from app.schemas.match import DecisionRequest, MatchCaseDetail, MatchCaseOut
+from app.schemas.match import (
+    DecisionRequest,
+    LineComparisonOut,
+    MatchCaseDetail,
+    MatchCaseOut,
+)
 from app.services.matching import lock_matching, match_all
 from app.services.review import NoteRequiredError, ReviewNotAllowedError, decide
 
@@ -46,6 +51,15 @@ def get_match_case(session: SessionDep, case_id: int) -> MatchCaseDetail:
     if case is None:
         raise HTTPException(404, "Match case not found.")
     return MatchCaseDetail.from_case(case)
+
+
+@router.get("/{case_id}/lines")
+def get_match_case_lines(session: SessionDep, case_id: int) -> LineComparisonOut:
+    """Each item ordered, received and billed, with the problems on its values."""
+    case = session.get(MatchCase, case_id)
+    if case is None:
+        raise HTTPException(404, "Match case not found.")
+    return LineComparisonOut.from_case(case)
 
 
 @router.post("/{case_id}/decision")
