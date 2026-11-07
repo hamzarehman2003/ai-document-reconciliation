@@ -1,0 +1,8 @@
+# Binary files: git must never change their line endings (it would corrupt them,
+# and the sample PDFs' checksums are what the AI cache is keyed on).
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.xlsx binary
+*.ico binary
