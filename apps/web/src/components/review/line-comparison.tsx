@@ -121,6 +121,8 @@ function ComparisonRow({
 }) {
   const flagged = new Set(row.problems.map((problem) => problem.cell));
   const notBilled = row.billed === null;
+  // Only a line checked against an order or receipt earns a check mark.
+  const compared = row.ordered !== null || row.received !== null;
   const priceChanged =
     row.order_price !== null &&
     row.billed_price !== null &&
@@ -148,7 +150,8 @@ function ComparisonRow({
           {row.problems.length > 0 ? (
             <CircleAlert className="size-4 text-destructive" aria-label="Problem" />
           ) : (
-            !notBilled && <CircleCheck className="size-4 text-success" aria-label="Matches" />
+            !notBilled &&
+            compared && <CircleCheck className="size-4 text-success" aria-label="Matches" />
           )}
         </TableCell>
         <TableCell className={cn("text-xs", flagged.has("item") && FLAGGED)}>
