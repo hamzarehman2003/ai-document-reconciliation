@@ -15,6 +15,7 @@ Interactive docs: http://localhost:8001/docs
 | Method | Path | What it does |
 |---|---|---|
 | POST | `/api/batches` | Upload 1–20 PDF/PNG/JPEG files; each is checked, de-duplicated, stored and queued |
+| POST | `/api/batches/sample` | Upload the built-in sample invoice, PO and goods receipt (the "Try with sample documents" button) |
 | GET | `/api/batches` | Recent batches with document counts |
 | GET | `/api/batches/{id}` | One batch with its documents |
 | GET | `/api/documents/{id}` | One document with the data the AI read (type, number, vendor, dates, totals, line items) and where each value is on the page |
@@ -136,6 +137,21 @@ venv/Scripts/python -m scripts.generate_dataset --sets 50 --seed 42
 ```
 
 All companies and documents are fictional.
+
+## Demo data
+
+`data/samples/` holds fictional generated documents that are committed: `try/` is the set behind the
+**Try with sample documents** button, `seed/` the sets for a ready-made demo workspace. To reset the
+workspace to that demo state (for a video take or a public demo), stop the worker and run:
+
+```bash
+cd services/api
+../../venv/Scripts/python -m app.demo --yes   # deletes ALL documents, cases and activity first
+```
+
+It loads the seed sets, reads and matches them, and approves/rejects a few as the demo user
+(`DEMO_USER_ID` / `DEMO_USER_NAME` in `.env`). AI results are cached by file and survive the reset,
+so it makes no AI calls after the first time (about 40 seconds).
 
 ## Checks
 

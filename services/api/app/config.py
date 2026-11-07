@@ -2,6 +2,7 @@
 
 from decimal import Decimal
 from pathlib import Path
+from uuid import UUID
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -34,6 +35,12 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-flash-lite-latest"
     max_pages: int = 5
+
+    # Demo: sample documents (committed), and who the demo seed's decisions are
+    # recorded under (the "Try the demo" account; optional).
+    samples_dir: Path = PROJECT_ROOT / "data" / "samples"
+    demo_user_id: UUID | None = None
+    demo_user_name: str = "Alex Morgan"
 
     # Uploads
     upload_dir: Path = PROJECT_ROOT / "data" / "uploads"

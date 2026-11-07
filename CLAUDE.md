@@ -32,6 +32,7 @@ The full spec is in `01_ai_document_processing_automation.md`. Follow it, but ke
   Bump `PROMPT_VERSION` when either changes (old cached results are then ignored).
 - The AI only reads. All checks (totals, matching) are plain Python rules.
 - Results are cached in `extractions` by file checksum + prompt version: never call Gemini twice for one file.
+  Cache rows outlive their document (FK `SET NULL`); a new document with the same file takes the row over.
 - Tests never call the real API: the autouse `fake_extractor` fixture (`tests/fakes.py`) replaces it.
 - Gemini errors: 408/429/5xx and network problems → normal exception (retried); other API errors and a
   missing key → `PermanentExtractionError` (document fails with a clear message).
@@ -149,6 +150,8 @@ The full spec is in `01_ai_document_processing_automation.md`. Follow it, but ke
 - Ports 3000 and 8000 are taken by the user's other Docker project (Grafana, inference API). Don't use them.
 - Demo dataset: `venv/Scripts/python -m scripts.generate_dataset --sets 50 --seed 42` → `data/generated/` (git-ignored)
 - Accuracy report: from `services/api`, `../../venv/Scripts/python -m app.evaluation` → `docs/evaluation.md`
+- Demo reset (deletes everything, loads `data/samples/seed/`, stop the worker first): from `services/api`,
+  `../../venv/Scripts/python -m app.demo --yes`. Samples and demo logic: `app/services/demo.py`.
 - Python checks: `venv/Scripts/ruff format services scripts`, `venv/Scripts/ruff check services scripts`, `venv/Scripts/python -m pytest`
 - Web checks: from `apps/web`, `npm run lint` and `npx tsc --noEmit`
 

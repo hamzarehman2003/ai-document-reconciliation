@@ -93,9 +93,16 @@ export async function uploadFiles(files: File[]): Promise<UploadResponse> {
   for (const file of files) {
     form.append("files", file);
   }
-  const response = await fetch("/api/batches", { method: "POST", body: form });
-  const body = await response.json();
+  return readUploadResponse(await fetch("/api/batches", { method: "POST", body: form }));
+}
 
+/** Upload the built-in sample invoice, purchase order and goods receipt. */
+export async function uploadSamples(): Promise<UploadResponse> {
+  return readUploadResponse(await fetch("/api/batches/sample", { method: "POST" }));
+}
+
+async function readUploadResponse(response: Response): Promise<UploadResponse> {
+  const body = await response.json();
   if (response.ok) {
     return body as UploadResponse;
   }

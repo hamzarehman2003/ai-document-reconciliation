@@ -75,9 +75,10 @@ class Document(TimestampMixin, Base):
         passive_deletes=True,
         order_by="LineItem.position",
     )
+    # Not deleted with the document: they are the AI cache (see Extraction).
     extractions: Mapped[list["Extraction"]] = relationship(
         back_populates="document",
-        cascade="all, delete-orphan",
+        cascade="save-update, merge",
         passive_deletes=True,
         order_by="Extraction.id",
     )

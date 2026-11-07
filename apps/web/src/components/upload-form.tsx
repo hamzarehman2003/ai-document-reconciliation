@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type DragEvent } from "react";
-import { FileUp, Loader2, Upload } from "lucide-react";
+import { FileUp, FlaskConical, Loader2, Upload } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { uploadFiles, type UploadResponse } from "@/lib/api";
+import { uploadFiles, uploadSamples, type UploadResponse } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 export function UploadForm({ onUploaded }: { onUploaded: (response: UploadResponse) => void }) {
@@ -29,11 +29,11 @@ export function UploadForm({ onUploaded }: { onUploaded: (response: UploadRespon
     setFiles(Array.from(event.dataTransfer.files));
   }
 
-  async function handleUpload() {
+  async function send(upload: () => Promise<UploadResponse>) {
     setUploading(true);
     setError(null);
     try {
-      onUploaded(await uploadFiles(files));
+      onUploaded(await upload());
       setFiles([]);
       if (inputRef.current) inputRef.current.value = "";
     } catch (uploadError) {
@@ -86,10 +86,15 @@ export function UploadForm({ onUploaded }: { onUploaded: (response: UploadRespon
           </Alert>
         )}
       </CardContent>
-      <CardFooter>
-        <Button onClick={handleUpload} disabled={files.length === 0 || uploading}>
+      <CardFooter className="flex flex-wrap items-center gap-3">
+        <Button onClick={() => send(() => uploadFiles(files))} disabled={files.length === 0 || uploading}>
           {uploading ? <Loader2 className="animate-spin" /> : <Upload />}
           {uploading ? "Uploading…" : `Upload ${files.length || ""} file${files.length === 1 ? "" : "s"}`}
+        </Button>
+        <span className="text-sm text-muted-foreground">No files at hand?</span>
+        <Button variant="outline" onClick={() => send(uploadSamples)} disabled={uploading}>
+          <FlaskConical />
+          Try with sample documents
         </Button>
       </CardFooter>
     </Card>

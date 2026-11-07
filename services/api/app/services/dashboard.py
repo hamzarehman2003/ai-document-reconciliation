@@ -118,6 +118,8 @@ def ai_stats(session: Session) -> AiStats:
             func.sum(Extraction.input_tokens),
             func.sum(Extraction.output_tokens),
         )
+        # Only documents that still exist: cache rows of deleted ones don't count.
+        .where(Extraction.document_id.is_not(None))
     ).one()
     return AiStats(
         documents_read=count,
