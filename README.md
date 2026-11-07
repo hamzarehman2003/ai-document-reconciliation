@@ -159,6 +159,8 @@ It loads the seed sets, reads and matches them, and approves/rejects a few as th
 (`DEMO_USER_ID` / `DEMO_USER_NAME` in `.env`). AI results are cached by file and survive the reset,
 so it makes no AI calls after the first time (about 40 seconds).
 
+Recording the demo video (setup, reset between takes, shot list): [docs/demo-video.md](docs/demo-video.md).
+
 ## Checks
 
 ```bash
