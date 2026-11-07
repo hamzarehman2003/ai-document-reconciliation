@@ -27,6 +27,7 @@ Interactive docs: http://localhost:8001/docs
 | GET | `/api/match-cases/{id}` | One case with its invoice, purchase order and goods receipt |
 | GET | `/api/match-cases/{id}/lines` | The case line by line: each item ordered, received and billed, with the problems on its values |
 | POST | `/api/match-cases/refresh` | Check every invoice again (after changing rules or tolerances) |
+| POST | `/api/match-cases/{id}/vendor-email` | An AI-worded email asking the vendor about the problems (from the case's facts; never sent) |
 | POST | `/api/match-cases/{id}/decision` | Approve (OK to pay), reject or reopen, with a note |
 | PATCH | `/api/documents/{id}/fields` | Correct a value the AI misread; the 3-way match is checked again |
 | GET | `/api/audit-events?document_id=…` | Everything that happened to a document and its match, and who did it |
@@ -60,6 +61,11 @@ and a note when the invoice has problems ("2 extra boxes arrive on Monday"). If 
 decision, the decision is reset so nobody approves something they didn't see. Misread values can be corrected; the
 correction is kept even if the AI reads the document again, and the match is re-checked automatically. Every action
 (upload, AI read, correction, status change, approval) is written to an **audit log** with who did it and when.
+
+**Email to the vendor:** on a flagged invoice, one click drafts a polite email to the vendor about
+the problems (Gemini words it; the facts come from the rules). Any number in the draft that isn't in
+those facts gets the draft refused, so the AI can't slip in an amount nobody checked. The reviewer edits
+and copies it; nothing is sent automatically.
 
 **Export and dashboard:** approved invoices download as Excel (an Invoices sheet and a Line items sheet, real
 numbers and dates, frozen header, filters) or CSV, ready for an accounting system; invoices approved despite a

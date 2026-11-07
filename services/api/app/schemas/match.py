@@ -145,3 +145,10 @@ class LineComparisonOut(BaseModel):
             has_goods_receipts=bool(case.goods_receipts),
             rows=[LineRowOut.model_validate(row) for row in case_lines(case)],
         )
+
+
+class VendorEmailOut(BaseModel):
+    """A draft email to the vendor; nothing is sent."""
+
+    subject: str
+    body: str

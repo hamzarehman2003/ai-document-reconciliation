@@ -275,6 +275,16 @@ export async function getMatchCaseLines(caseId: number): Promise<LineComparison>
   return getJson<LineComparison>(`/api/match-cases/${caseId}/lines`);
 }
 
+/** An email to the vendor about the invoice's problems, worded by the AI from the
+ * case's facts (nothing is sent). Throws the API's explanation if it can't. */
+export async function draftVendorEmail(caseId: number): Promise<{ subject: string; body: string }> {
+  return sendJson<{ subject: string; body: string }>(
+    "POST",
+    `/api/match-cases/${caseId}/vendor-email`,
+    {},
+  );
+}
+
 /** Recently checked invoices first (up to 200, enough for the demo). */
 export async function listMatchCases(): Promise<MatchCase[]> {
   return getJson<MatchCase[]>("/api/match-cases?limit=200");

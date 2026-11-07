@@ -1,6 +1,7 @@
 """Test stand-ins for outside services (no network, no quota, known answers)."""
 
 from app.llm.base import ExtractionResult, PreparedDocument
+from app.llm.email import EmailDraft, VendorEmailFacts
 from app.llm.schema import DocumentExtraction, ExtractedLineItem
 
 
@@ -57,4 +58,28 @@ class FakeExtractor:
             input_tokens=1000,
             output_tokens=200,
             duration_ms=5,
+        )
+
+
+class FakeEmailWriter:
+    """Stands in for Gemini when drafting vendor emails. Set `draft` to return a
+    fixed answer, or `error` to make it fail; `facts` is what it was given."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self.facts: VendorEmailFacts | None = None
+        self.draft: EmailDraft | None = None
+        self.error: Exception | None = None
+
+    def draft_vendor_email(self, facts: VendorEmailFacts) -> EmailDraft:
+        self.calls += 1
+        self.facts = facts
+        if self.error is not None:
+            raise self.error
+        if self.draft is not None:
+            return self.draft
+        problems = "\n".join(f"- {problem}" for problem in facts.problems)
+        return EmailDraft(
+            subject=f"Invoice {facts.invoice_number}: please check",
+            body=f"Dear {facts.vendor_name},\n\n{problems}\n\n{facts.sender_name}",
         )

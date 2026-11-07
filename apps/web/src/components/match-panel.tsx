@@ -5,6 +5,7 @@ import { CircleAlert, TriangleAlert } from "lucide-react";
 
 import { Stamp } from "@/components/ledger/stamp";
 import { MatchStamp } from "@/components/ledger/status-stamps";
+import { VendorEmailDialog } from "@/components/review/vendor-email-dialog";
 import { VerdictBanner } from "@/components/review/verdict-banner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -137,6 +138,9 @@ export function MatchPanel({ invoiceId, onSelectField, refreshKey, onCaseChange 
             );
           })}
         </ul>
+      )}
+      {matchCase.discrepancies.length > 0 && (
+        <VendorEmailDialog caseId={matchCase.id} vendorName={matchCase.vendor_name} />
       )}
 
       <ReviewControls matchCase={matchCase} onDecided={handleDecided} />

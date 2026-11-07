@@ -28,6 +28,9 @@ The full spec is in `01_ai_document_processing_automation.md`. Follow it, but ke
 ## AI extraction
 - Everything that talks to an AI model lives in `app/llm/`. The rest of the app only calls
   `get_extractor().extract(PreparedDocument)` and gets an `ExtractionResult` back.
+- Vendor emails: `get_email_writer().draft_vendor_email(VendorEmailFacts)` (`app/llm/email.py`) only words
+  an email; `app/services/vendor_email.py` gives it the case's facts and refuses a draft with any standalone
+  number the facts don't contain. Nothing is sent. Tests use the autouse `fake_email_writer` fixture.
 - The JSON shape the model must return is `app/llm/schema.py`; the instruction is `app/llm/prompt.py`.
   Bump `PROMPT_VERSION` when either changes (old cached results are then ignored).
 - The AI only reads. All checks (totals, matching) are plain Python rules.
