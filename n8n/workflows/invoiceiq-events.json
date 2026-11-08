@@ -6,147 +6,166 @@
         "httpMethod": "POST",
         "path": "invoiceiq-events",
         "authentication": "headerAuth",
+        "responseMode": "responseNode",
         "options": {}
       },
+      "id": "1c0e1c0e-0000-4000-8000-000000000011",
+      "name": "Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
         0,
         0
       ],
-      "id": "4259a9ca-06d1-4377-aac4-8316da02b386",
-      "name": "Webhook",
-      "webhookId": "dea5ee55-c63d-4efc-958e-493c485ebd92",
       "credentials": {
         "httpHeaderAuth": {
           "id": "DexKX5xneqlbeOsU",
           "name": "InvoiceIQ webhook secret"
         }
-      }
+      },
+      "webhookId": "dea5ee55-c63d-4efc-958e-493c485ebd92"
     },
     {
       "parameters": {
-        "rules": {
-          "values": [
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
             {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 4
-                },
-                "conditions": [
-                  {
-                    "leftValue": "={{ $json.body.event }}",
-                    "rightValue": "case.needs_review",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    },
-                    "id": "844dca36-8ca9-44d7-9fe3-52c0c85c29ba"
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "Needs review"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "strict",
-                  "version": 4
-                },
-                "conditions": [
-                  {
-                    "id": "7ad26371-826e-4b91-991f-8c1cbfb9355a",
-                    "leftValue": "={{ $json.body.event }}",
-                    "rightValue": "case.approved",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "Approved"
+              "id": "c0dd1710-0000-4000-8000-0000000000120",
+              "leftValue": "={{ $json.body.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
             }
-          ]
+          ],
+          "combinator": "and"
         },
+        "looseTypeValidation": true,
         "options": {}
       },
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.5,
+      "id": "1c0e1c0e-0000-4000-8000-000000000013",
+      "name": "Email to send?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
       "position": [
         224,
         0
-      ],
-      "id": "6cadb5ac-537d-4c9a-8f5a-244d5551f5c6",
-      "name": "Switch"
+      ]
     },
     {
       "parameters": {
-        "fromEmail": "your-demo-inbox@gmail.com",
-        "toEmail": "alerts@example.com",
-        "subject": "=Needs review: {{ $json.body.invoice_number }} from {{ $json.body.vendor }}",
+        "fromEmail": "InvoiceIQ <__GMAIL_ADDRESS__>",
+        "toEmail": "={{ $('Webhook').item.json.body.email.to.join(', ') }}",
+        "subject": "={{ $('Webhook').item.json.body.email.subject }}",
         "emailFormat": "text",
-        "text": "={{ $json.body.summary }}\n\nInvoice: {{ $json.body.invoice_number }} ({{ $json.body.vendor }})\nTotal: {{ $json.body.currency }} {{ $json.body.total }}\nPurchase order: {{ $json.body.po_number }}\n\nOpen it in InvoiceIQ: {{ $json.body.link }}\n",
-        "options": {}
+        "text": "={{ $('Webhook').item.json.body.email.text }}",
+        "options": {
+          "appendAttribution": false,
+          "replyTo": "={{ $('Webhook').item.json.body.email.reply_to ?? '' }}"
+        }
       },
+      "id": "1c0e1c0e-0000-4000-8000-000000000014",
+      "name": "Send the alert email",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
         448,
         -96
       ],
-      "id": "7230686e-0ce2-4a12-8bfb-caf3617acc13",
-      "name": "Send an Email",
-      "webhookId": "b98c4afc-06c7-4946-88de-23782a3f6c6c",
       "credentials": {
         "smtp": {
           "id": "yLrMIIW6WvIlXKVw",
           "name": "SMTP account"
         }
-      }
+      },
+      "webhookId": "28134d8f-14ab-4039-9e4c-d2de75a13394"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c0dd1710-0000-4000-8000-0000000000150",
+              "leftValue": "={{ $('Webhook').item.json.body.event }}",
+              "rightValue": "case.approved",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "1c0e1c0e-0000-4000-8000-000000000016",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        0
+      ]
     },
     {
       "parameters": {
         "authentication": "serviceAccount",
-        "operation": "append",
+        "operation": "appendOrUpdate",
         "documentId": {
           "__rl": true,
-          "value": "YOUR_GOOGLE_SHEET_ID",
-          "mode": "list",
-          "cachedResultName": "InvoiceIQ – Approved invoices",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit?usp=drivesdk"
+          "value": "__GOOGLE_SHEET_ID__",
+          "mode": "id"
         },
         "sheetName": {
           "__rl": true,
           "value": "gid=0",
           "mode": "list",
-          "cachedResultName": "Sheet1",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+          "cachedResultName": "Sheet1"
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "Approved at": "={{ $json.body.reviewed_at }}",
-            "Invoice": "={{ $json.body.invoice_number }}",
-            "Vendor": "={{ $json.body.vendor }}",
-            "Invoice date": "={{ $json.body.invoice_date }}",
-            "Currency": "={{ $json.body.currency }}",
-            "Total": "={{ $json.body.total }}",
-            "PO number": "={{ $json.body.po_number }}",
-            "Approved by": "={{ $json.body.reviewed_by }}",
-            "Note": "={{ $json.body.review_note }}"
+            "Case ID": "={{ $('Webhook').item.json.body.case_id }}",
+            "Approved at": "={{ $('Webhook').item.json.body.reviewed_at }}",
+            "Invoice": "={{ $('Webhook').item.json.body.invoice_number }}",
+            "Vendor": "={{ $('Webhook').item.json.body.vendor }}",
+            "Invoice date": "={{ $('Webhook').item.json.body.invoice_date }}",
+            "Currency": "={{ $('Webhook').item.json.body.currency }}",
+            "Total": "={{ $('Webhook').item.json.body.total }}",
+            "PO number": "={{ $('Webhook').item.json.body.po_number }}",
+            "Approved by": "={{ $('Webhook').item.json.body.reviewed_by }}",
+            "Note": "={{ $('Webhook').item.json.body.review_note }}",
+            "Problems": "={{ $('Webhook').item.json.body.problems.map((problem) => problem.message).join('\\n') }}",
+            "Link": "={{ $('Webhook').item.json.body.link }}"
           },
-          "matchingColumns": [],
+          "matchingColumns": [
+            "Case ID"
+          ],
           "schema": [
+            {
+              "id": "Case ID",
+              "displayName": "Case ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
             {
               "id": "Approved at",
               "displayName": "Approved at",
@@ -227,6 +246,24 @@
               "display": true,
               "type": "string",
               "canBeUsedToMatch": true
+            },
+            {
+              "id": "Problems",
+              "displayName": "Problems",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Link",
+              "displayName": "Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
             }
           ],
           "attemptToConvertTypes": false,
@@ -234,20 +271,35 @@
         },
         "options": {}
       },
+      "id": "1c0e1c0e-0000-4000-8000-000000000017",
+      "name": "Add or update the sheet row",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        448,
-        96
+        896,
+        -96
       ],
-      "id": "bc4e0d02-f57c-44b8-bcb6-1e8c114df9ee",
-      "name": "Append row in sheet",
       "credentials": {
         "googleApi": {
           "id": "qX59E3LZEk8zoluB",
           "name": "Google Service Account account"
         }
       }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": true } }}",
+        "options": {}
+      },
+      "id": "1c0e1c0e-0000-4000-8000-000000000018",
+      "name": "Reply OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1120,
+        0
+      ]
     }
   ],
   "pinData": {},
@@ -256,25 +308,65 @@
       "main": [
         [
           {
-            "node": "Switch",
+            "node": "Email to send?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Switch": {
+    "Email to send?": {
       "main": [
         [
           {
-            "node": "Send an Email",
+            "node": "Send the alert email",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Append row in sheet",
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send the alert email": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Add or update the sheet row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add or update the sheet row": {
+      "main": [
+        [
+          {
+            "node": "Reply OK",
             "type": "main",
             "index": 0
           }
@@ -282,17 +374,16 @@
       ]
     }
   },
-  "active": true,
+  "active": false,
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "errorWorkflow": "InvoiceIQErrors1"
   },
-  "versionId": "70857f6c-7e4f-46b1-bf45-6efbfd51ab85",
+  "versionId": "99196dfc-1b95-4cda-b22f-05886179d941",
   "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "fce679cb2aeb847dd096a73f01f7aff75bbdca005d7fd97ecdafc2b600f25d01"
+    "templateCredsSetupCompleted": true
   },
-  "nodeGroups": [],
   "id": "K6Cpaebcvq7jamIy",
   "tags": []
 }

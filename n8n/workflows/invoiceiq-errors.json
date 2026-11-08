@@ -1,0 +1,193 @@
+{
+  "name": "InvoiceIQ errors",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1c0e1c0e-0000-4000-8000-000000000019",
+      "name": "When a workflow fails",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "__INVOICEIQ_API_URL__/api/webhooks/automation-error",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: $json.workflow.name, node: $json.execution.lastNodeExecuted ?? null, message: ($json.execution.error?.message ?? 'Unknown error').slice(0, 2000) }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "1c0e1c0e-0000-4000-8000-000000000020",
+      "name": "Tell InvoiceIQ",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "kFiaMCzmurx8Jg1g",
+          "name": "InvoiceIQ intake key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c0dd1710-0000-4000-8000-0000000000210",
+              "leftValue": "={{ $json.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "1c0e1c0e-0000-4000-8000-000000000022",
+      "name": "Anyone to tell?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "InvoiceIQ <__GMAIL_ADDRESS__>",
+        "toEmail": "={{ $json.email.to.join(', ') }}",
+        "subject": "={{ $json.email.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.email.text }}",
+        "options": {
+          "appendAttribution": false,
+          "replyTo": "={{ $json.email.reply_to ?? '' }}"
+        }
+      },
+      "id": "1c0e1c0e-0000-4000-8000-000000000023",
+      "name": "Email the admins",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        672,
+        -96
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "yLrMIIW6WvIlXKVw",
+          "name": "SMTP account"
+        }
+      },
+      "webhookId": "cd7f8a37-6e7d-4041-8dec-ec3fdfd88508"
+    },
+    {
+      "parameters": {
+        "fromEmail": "InvoiceIQ <__GMAIL_ADDRESS__>",
+        "toEmail": "__ALERT_FALLBACK_EMAIL__",
+        "subject": "={{ 'InvoiceIQ automation failed: ' + $('When a workflow fails').item.json.workflow.name }}",
+        "emailFormat": "text",
+        "text": "={{ 'The n8n workflow \"' + $('When a workflow fails').item.json.workflow.name + '\" stopped' + ($('When a workflow fails').item.json.execution.lastNodeExecuted ? ' at the step \"' + $('When a workflow fails').item.json.execution.lastNodeExecuted + '\"' : '') + ':\\n\\n' + ($('When a workflow fails').item.json.execution.error?.message ?? 'Unknown error') + '\\n\\nInvoiceIQ could not be reached either, so this went to the inbox owner. The run is in n8n under Executions.' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "1c0e1c0e-0000-4000-8000-000000000024",
+      "name": "InvoiceIQ unreachable: email the inbox owner",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        448,
+        112
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "yLrMIIW6WvIlXKVw",
+          "name": "SMTP account"
+        }
+      },
+      "webhookId": "1490fdd8-9aa6-46e6-832d-d9b529596da3"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When a workflow fails": {
+      "main": [
+        [
+          {
+            "node": "Tell InvoiceIQ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell InvoiceIQ": {
+      "main": [
+        [
+          {
+            "node": "Anyone to tell?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "InvoiceIQ unreachable: email the inbox owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anyone to tell?": {
+      "main": [
+        [
+          {
+            "node": "Email the admins",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ef828bb0-b9e5-41b9-8329-d0580115bdcd",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "InvoiceIQErrors1",
+  "tags": []
+}

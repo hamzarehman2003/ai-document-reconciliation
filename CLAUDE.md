@@ -115,10 +115,13 @@ The full spec is in `01_ai_document_processing_automation.md`. Follow it, but ke
 - "Try the demo" logs into a shared demo account (`NEXT_PUBLIC_DEMO_*`); its password is public by design.
 
 ## Automations (n8n)
-- n8n runs in Docker Compose (`invoiceiq-n8n`, http://localhost:5678); workflows are built in its browser canvas
-  and exported as JSON to `n8n/workflows/`. From inside the container our API is `http://host.docker.internal:8001`.
-- Inbound: `POST /api/webhooks/inbound` (`app/routes/webhooks.py`) takes files + `sender`/`subject` and uses
-  `store_uploads()` from `routes/batches.py`, the same flow as the Upload page. It needs the `X-API-Key` header
+- n8n runs in Docker Compose (`invoiceiq-n8n`, http://localhost:5678); workflows are exported as JSON to
+  `n8n/workflows/` with `__PLACEHOLDERS__` for per-computer values (see its README). Three workflows: email intake,
+  events, and the error workflow of both. Keep their ids. From inside the container our API is
+  `http://host.docker.internal:8001`.
+- Inbound: `POST /api/webhooks/inbound` (multipart) and `POST /api/webhooks/inbound-json` (files as base64; n8n uses
+  this, because its HTTP node can't send several files under one field) in `app/routes/webhooks.py`. Both use the
+  same flow as the Upload page (`store_uploads()`/`store_incoming()` in `routes/batches.py`). They need the `X-API-Key` header
   (`INTAKE_API_KEY` in `.env`, checked by `require_intake_key()` in `app/auth.py`); the key can only upload and
   report errors. Uploads are recorded as "n8n (email intake)". A sender not on the Settings allowed-senders list
   gets 403 and an `email_skipped` audit event.

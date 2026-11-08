@@ -53,16 +53,20 @@ def store_uploads(
 ) -> UploadResponse:
     """The upload flow shared by this page's upload and automations (n8n):
     the same limits, checks and answers, whoever sends the files."""
-    if len(files) > settings.max_files_per_batch:
-        raise HTTPException(
-            400, f"Upload at most {settings.max_files_per_batch} files at once."
-        )
-
+    check_file_count(len(files))
     incoming = [
         IncomingFile(filename=file.filename or "file", content=file.file.read())
         for file in files
     ]
     return store_incoming(session, storage, incoming, batch_name, uploaded_by)
+
+
+def check_file_count(count: int) -> None:
+    """400 when more files arrive at once than one batch may hold."""
+    if count > settings.max_files_per_batch:
+        raise HTTPException(
+            400, f"Upload at most {settings.max_files_per_batch} files at once."
+        )
 
 
 @router.post("/sample", status_code=201)

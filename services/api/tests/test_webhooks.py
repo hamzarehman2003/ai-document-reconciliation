@@ -1,5 +1,6 @@
 """The inbound webhook: automations like n8n upload documents with an API key."""
 
+import base64
 from collections.abc import Callable
 
 import pytest
@@ -128,6 +129,58 @@ def test_a_sender_on_the_list_gets_through(
     status, _ = send(client, make_pdf(), sender="Apex <billing@apex.com>")
 
     assert status == 201
+
+
+JSON_URL = "/api/webhooks/inbound-json"
+
+
+def as_json_file(name: str, content: bytes) -> dict[str, str]:
+    return {"filename": name, "content_base64": base64.b64encode(content).decode()}
+
+
+def test_an_email_with_several_files_becomes_one_batch(
+    client: TestClient, session: Session, make_pdf: Callable[[], bytes]
+) -> None:
+    response = client.post(
+        JSON_URL,
+        headers={"X-API-Key": KEY},
+        json={
+            "sender": "Apex <billing@apex.com>",
+            "subject": "Invoice and delivery note",
+            "files": [
+                as_json_file("invoice.pdf", make_pdf()),
+                as_json_file("delivery.pdf", make_pdf()),
+            ],
+        },
+    )
+
+    assert response.status_code == 201
+    batch = session.get(Batch, response.json()["batch"]["id"])
+    assert batch.name == "Email from Apex <billing@apex.com>: Invoice and delivery note"
+    assert [document.filename for document in batch.documents] == [
+        "invoice.pdf",
+        "delivery.pdf",
+    ]
+
+
+def test_json_intake_checks_the_sender_and_the_key(
+    client: TestClient, session: Session, make_pdf: Callable[[], bytes]
+) -> None:
+    use_email_settings(session, allowed_senders=["apex.com"])
+    body = {"sender": "eve@spam.example", "files": [as_json_file("a.pdf", make_pdf())]}
+
+    assert client.post(JSON_URL, json=body).status_code == 401
+    assert (
+        client.post(JSON_URL, headers={"X-API-Key": KEY}, json=body).status_code == 403
+    )
+
+
+def test_json_intake_refuses_content_that_is_not_base64(client: TestClient) -> None:
+    body = {"files": [{"filename": "a.pdf", "content_base64": "not base64!"}]}
+
+    response = client.post(JSON_URL, headers={"X-API-Key": KEY}, json=body)
+
+    assert response.status_code == 422
 
 
 ERROR_URL = "/api/webhooks/automation-error"
