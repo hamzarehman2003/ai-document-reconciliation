@@ -138,7 +138,12 @@ The full spec is in `01_ai_document_processing_automation.md`. Follow it, but ke
   as `email` (None = don't send); n8n only sends it. Placeholders are replaced by name only, never `str.format`.
   Tests that depend on settings call `use_email_settings()` (`tests/factories.py`) so the dev row can't leak in.
   A demo reset keeps the settings.
-- n8n credentials (Gmail app password, the API key) live only in n8n, never in an exported workflow file.
+- n8n credentials (Gmail app password, the API key) live only in n8n and `.env`, never in an exported workflow file.
+- Setup on start: compose runs `n8n/setup/entrypoint.sh` (owner login from `N8N_OWNER_*`, credentials with fixed ids
+  and placeholders filled by `render.mjs`, import + `publish:workflow` only when the rendered workflows changed;
+  nothing is imported while `GMAIL_ADDRESS` is empty). Only the variables listed in `docker-compose.yml` reach n8n.
+  `versionId` is derived from the rendered content: n8n publishes by versionId, so reusing one would keep old content.
+  `*.sh` must keep LF line endings (`.gitattributes`). Google key: `n8n/secrets/` (git-ignored).
 
 ## Database
 - SQLAlchemy 2 typed models in `app/models/` (one file per table, all imported in `app/models/__init__.py`).
@@ -166,6 +171,7 @@ The full spec is in `01_ai_document_processing_automation.md`. Follow it, but ke
 - Ports 3000 and 8000 are taken by the user's other Docker project (Grafana, inference API). Don't use them.
 - Demo dataset: `venv/Scripts/python -m scripts.generate_dataset --sets 50 --seed 42` → `data/generated/` (git-ignored)
 - Accuracy report: from `services/api`, `../../venv/Scripts/python -m app.evaluation` → `docs/evaluation.md`
+- n8n: `docker compose up -d n8n` (sets itself up from `.env`); `docker logs invoiceiq-n8n | grep invoiceiq` shows the setup.
 - Demo reset (deletes everything, loads `data/samples/seed/`, stop the worker first): from `services/api`,
   `../../venv/Scripts/python -m app.demo --yes`. Samples and demo logic: `app/services/demo.py`.
 - Python checks: `venv/Scripts/ruff format services scripts`, `venv/Scripts/ruff check services scripts`, `venv/Scripts/python -m pytest`

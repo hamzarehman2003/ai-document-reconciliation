@@ -130,6 +130,23 @@ npm install
 npm run dev
 ```
 
+## Email automation (n8n, free and local)
+
+n8n (self-hosted, free) reads invoices from a mailbox and sends the alert emails. It sets itself
+up from `.env` on every start, so on any computer it is:
+
+1. In `.env`: `GMAIL_ADDRESS` + `GMAIL_APP_PASSWORD` (a Gmail
+   [App password](https://myaccount.google.com/apppasswords)), `N8N_OWNER_EMAIL` + `N8N_OWNER_PASSWORD`
+   (your n8n login), `INTAKE_API_KEY`, `WEBHOOK_SECRET` and
+   `N8N_WEBHOOK_URL=http://localhost:5678/webhook/invoiceiq-events`. Optional: `GOOGLE_SHEET_ID` plus the
+   key in `n8n/secrets/google-service-account.json` for a sheet of approved invoices.
+2. `docker compose up -d n8n`: it creates the login, the credentials and the three workflows, and publishes them.
+3. Start the API and the worker, then in the app open **Settings**: add who gets alerts, change the email's
+   wording if you like, and press **Send test email**.
+
+Email an invoice with its PDFs to the Gmail address: one batch appears on the Upload page a few seconds later.
+Details, placeholders and how to edit a workflow: [n8n/workflows/README.md](n8n/workflows/README.md).
+
 ## Demo dataset
 
 The 3-way match demo needs documents that belong together, so we generate them:
