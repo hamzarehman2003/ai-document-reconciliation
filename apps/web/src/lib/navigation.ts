@@ -4,6 +4,7 @@ import {
   Files,
   History,
   LayoutDashboard,
+  Settings,
   Upload,
   type LucideIcon,
 } from "lucide-react";
@@ -60,6 +61,17 @@ export const NAVIGATION: { label: string; items: NavItem[] }[] = [
         href: "/activity",
         icon: History,
         description: "Who did what, and when",
+      },
+    ],
+  },
+  {
+    label: "Admin",
+    items: [
+      {
+        title: "Settings",
+        href: "/settings",
+        icon: Settings,
+        description: "Alert emails and who may email documents in",
       },
     ],
   },

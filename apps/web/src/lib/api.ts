@@ -216,7 +216,7 @@ export type AuditEvent = {
   created_at: string;
   actor: string;
   action: string; // "document_uploaded", "case_approved", ...
-  object_type: "document" | "match_case";
+  object_type: "document" | "match_case" | "settings" | "automation";
   object_id: number;
   details: Record<string, unknown>;
   /** "CPF-84364 · Cedar & Pine Furniture" or the file name; null if it no longer exists. */
@@ -312,6 +312,51 @@ export async function getDocument(id: number): Promise<DocumentDetail> {
   return getJson<DocumentDetail>(`/api/documents/${id}`);
 }
 
+/** What people can change on the Settings page. */
+export type EmailSettings = {
+  recipients: string[];
+  reply_to: string | null;
+  notify_needs_review: boolean;
+  notify_approved: boolean;
+  notify_rejected: boolean;
+  subject_template: string;
+  intro: string;
+  /** null = the standard details. */
+  details_template: string | null;
+  closing: string;
+  allowed_senders: string[];
+};
+
+export type EmailSettingsResponse = EmailSettings & {
+  updated_at: string | null;
+  updated_by: string | null;
+  placeholders: { name: string; description: string }[];
+  standard_details_template: string;
+  /** False when N8N_WEBHOOK_URL is empty: nothing is sent at all. */
+  automations_enabled: boolean;
+};
+
+export type EmailPreview = { subject: string; text: string; sample: string };
+
+export async function getEmailSettings(): Promise<EmailSettingsResponse> {
+  return getJson<EmailSettingsResponse>("/api/settings/email");
+}
+
+/** Throws the API's explanation if a value isn't valid. */
+export async function saveEmailSettings(settings: EmailSettings): Promise<EmailSettingsResponse> {
+  return sendJson<EmailSettingsResponse>("PUT", "/api/settings/email", settings);
+}
+
+/** How an alert looks with these (unsaved) settings, for a real invoice. */
+export async function previewEmail(settings: EmailSettings): Promise<EmailPreview> {
+  return sendJson<EmailPreview>("POST", "/api/settings/email/preview", settings);
+}
+
+/** n8n sends a test email with the saved settings now. */
+export async function sendTestEmail(): Promise<{ sent_to: string[] }> {
+  return sendJson<{ sent_to: string[] }>("POST", "/api/settings/email/test", {});
+}
+
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { cache: "no-store" });
   if (!response.ok) {
@@ -320,7 +365,11 @@ async function getJson<T>(url: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-async function sendJson<T>(method: "POST" | "PATCH", url: string, body: unknown): Promise<T> {
+async function sendJson<T>(
+  method: "POST" | "PATCH" | "PUT",
+  url: string,
+  body: unknown,
+): Promise<T> {
   const response = await fetch(url, {
     method,
     headers: { "Content-Type": "application/json" },
@@ -328,9 +377,26 @@ async function sendJson<T>(method: "POST" | "PATCH", url: string, body: unknown)
   });
   const data = await response.json();
   if (!response.ok) {
-    // FastAPI sends our messages as a string; validation errors as a list.
-    const detail = typeof data.detail === "string" ? data.detail : "That didn't work. Check the value.";
-    throw new Error(detail);
+    throw new Error(errorMessage(data.detail));
   }
   return data as T;
+}
+
+type ValidationError = { msg?: string; loc?: (string | number)[] };
+
+/** FastAPI sends our messages as a string; validation errors as a list
+ * ("Subject template: String should have at least 1 character"). */
+function errorMessage(detail: unknown): string {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    const messages = (detail as ValidationError[])
+      .filter((item) => item.msg)
+      .map((item) => {
+        const message = (item.msg ?? "").replace(/^Value error, /, "");
+        const field = typeof item.loc?.[1] === "string" ? item.loc[1].replace(/_/g, " ") : "";
+        return field ? `${field[0].toUpperCase()}${field.slice(1)}: ${message}` : message;
+      });
+    if (messages.length > 0) return messages.join(" ");
+  }
+  return "That didn't work. Check the value.";
 }

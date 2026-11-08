@@ -11,9 +11,12 @@ import {
   FileX,
   GitCompareArrows,
   History,
+  MailX,
   PencilLine,
   RotateCcw,
   ScanText,
+  Settings,
+  TriangleAlert,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -23,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { listAuditEvents, type AuditEvent } from "@/lib/api";
-import { describe } from "@/lib/audit";
+import { describe, otherSubject } from "@/lib/audit";
 import { cn } from "@/lib/utils";
 
 /** How each kind of event looks, and which tab it belongs to. */
@@ -38,6 +41,9 @@ const KINDS: Record<string, { icon: LucideIcon; group: GroupKey; className?: str
   case_reopened: { icon: RotateCcw, group: "decisions" },
   field_corrected: { icon: PencilLine, group: "corrections", className: "text-primary" },
   case_exported: { icon: FileSpreadsheet, group: "exports" },
+  settings_changed: { icon: Settings, group: "automations" },
+  email_skipped: { icon: MailX, group: "automations", className: "text-warning" },
+  automation_failed: { icon: TriangleAlert, group: "automations", className: "text-destructive" },
 };
 
 const GROUPS = [
@@ -47,6 +53,7 @@ const GROUPS = [
   { key: "documents", label: "Documents" },
   { key: "matching", label: "Matching" },
   { key: "exports", label: "Exports" },
+  { key: "automations", label: "Automations" },
 ] as const;
 
 type GroupKey = (typeof GROUPS)[number]["key"];
@@ -112,7 +119,7 @@ export function ActivityTimeline() {
           description={
             mine
               ? "Things you upload, correct, approve or export will appear here."
-              : "Uploads, corrections, decisions and exports will appear here as they happen."
+              : "Uploads, corrections, decisions, exports and automations will appear here as they happen."
           }
         />
       ) : (
@@ -166,7 +173,7 @@ function EventRow({ row: { event, count } }: { row: Row }) {
                   {event.subject}
                 </Link>
               ) : (
-                (event.subject ?? "Removed document")
+                (event.subject ?? otherSubject(event) ?? "Removed document")
               )}
               {" · "}
             </>

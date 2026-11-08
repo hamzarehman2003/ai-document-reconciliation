@@ -107,10 +107,15 @@ def case_values(event: Event, case: MatchCase) -> dict[str, str | None]:
 
 
 def sample_case(session: Session) -> MatchCase | None:
-    """The invoice the preview shows: the newest one that needs review, if any."""
+    """The invoice the preview shows: the newest one that needs review and has
+    no decision yet, like a real alert; otherwise the newest one."""
     query = (
         select(MatchCase)
-        .order_by(MatchCase.status != MatchStatus.NEEDS_REVIEW, MatchCase.id.desc())
+        .order_by(
+            MatchCase.status != MatchStatus.NEEDS_REVIEW,
+            MatchCase.review_status != ReviewStatus.PENDING,
+            MatchCase.id.desc(),
+        )
         .limit(1)
     )
     return session.scalars(query).first()
