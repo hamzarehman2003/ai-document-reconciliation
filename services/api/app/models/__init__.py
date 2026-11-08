@@ -5,6 +5,7 @@ from app.models.base import Base
 from app.models.batch import Batch
 from app.models.discrepancy import Discrepancy
 from app.models.document import Document, DocumentStatus, DocumentType
+from app.models.email_settings import EmailSettings
 from app.models.extraction import Extraction
 from app.models.field_correction import FieldCorrection
 from app.models.field_evidence import FieldEvidence
@@ -22,6 +23,7 @@ __all__ = [
     "Document",
     "DocumentStatus",
     "DocumentType",
+    "EmailSettings",
     "Extraction",
     "FieldCorrection",
     "FieldEvidence",

@@ -72,4 +72,6 @@ def decide(
     )
     if decision is Decision.APPROVE:
         queue_event(session, Event.CASE_APPROVED, case)
+    elif decision is Decision.REJECT:
+        queue_event(session, Event.CASE_REJECTED, case)
     return case

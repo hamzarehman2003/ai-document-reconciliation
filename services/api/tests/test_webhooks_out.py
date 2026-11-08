@@ -1,10 +1,8 @@
 """Outgoing webhooks: tell n8n when an invoice is approved or needs review."""
 
-import io
 import json
 import urllib.error
 import urllib.request
-from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -17,7 +15,8 @@ from app.models import Job, MatchCase
 from app.services.job_queue import PermanentJobError
 from app.services.matching import update_matches
 from app.services.webhooks import SEND_WEBHOOK_JOB, Event, event_body, send_webhook
-from factories import add_three_way_set
+from factories import VENDOR, add_three_way_set, use_email_settings
+from fakes import FakeN8n
 
 URL = "http://n8n.test/webhook/invoiceiq-events"
 SECRET = "test-webhook-secret"
@@ -27,6 +26,11 @@ SECRET = "test-webhook-secret"
 def webhook_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "n8n_webhook_url", URL)
     monkeypatch.setattr(settings, "webhook_secret", SecretStr(SECRET))
+
+
+@pytest.fixture(autouse=True)
+def default_email_settings(session: Session) -> None:
+    use_email_settings(session)  # the defaults: no recipients, so no emails
 
 
 def queued_events(session: Session, case: MatchCase) -> list[str]:
@@ -81,7 +85,7 @@ def test_nothing_is_queued_when_switched_off(
 def test_the_message_has_what_a_sheet_row_or_alert_needs(session: Session) -> None:
     case = matched_case(session, billed="10")
 
-    body = event_body(Event.CASE_NEEDS_REVIEW, case)
+    body = event_body(session, Event.CASE_NEEDS_REVIEW, case)
 
     assert body["event"] == "case.needs_review"
     assert body["vendor"] == "Apex Office Supplies"
@@ -90,23 +94,46 @@ def test_the_message_has_what_a_sheet_row_or_alert_needs(session: Session) -> No
     assert body["summary"].startswith("Needs review: 1 problem.")
     assert [problem["code"] for problem in body["problems"]] == ["QTY_EXCEEDS_RECEIVED"]
     assert body["link"] == f"http://localhost:3001/review/{case.invoice_id}"
+    assert body["email"] is None  # nobody to send it to
     json.dumps(body)  # everything can be sent as JSON
 
 
-class FakeN8n:
-    """Stands in for urlopen: remembers the request, or fails with a status."""
+def test_the_message_carries_the_alert_email(session: Session) -> None:
+    use_email_settings(
+        session,
+        recipients=["ap-lead@example.com"],
+        reply_to="sara@example.com",
+        intro="Hi, please look at {invoice_number}.",
+        closing="Thanks, AP team",
+    )
+    case = matched_case(session, billed="10")
 
-    def __init__(self, status: int = 200) -> None:
-        self.status = status
-        self.requests: list[urllib.request.Request] = []
+    email = event_body(session, Event.CASE_NEEDS_REVIEW, case)["email"]
 
-    def __call__(self, request: urllib.request.Request, timeout: float) -> Any:
-        self.requests.append(request)
-        if self.status >= 400:
-            raise urllib.error.HTTPError(
-                request.full_url, self.status, "error", {}, io.BytesIO()
-            )
-        return io.BytesIO()  # a context manager, like a real response
+    number = case.invoice.document_number
+    assert email["to"] == ["ap-lead@example.com"]
+    assert email["reply_to"] == "sara@example.com"
+    assert email["subject"] == f"Needs review: invoice {number} from {VENDOR}"
+    assert email["text"].startswith(f"Hi, please look at {number}.\n\nNeeds review:")
+    assert email["text"].endswith("Thanks, AP team")
+
+
+def test_events_switched_off_in_settings_send_no_email(session: Session) -> None:
+    use_email_settings(session, recipients=["ap-lead@example.com"])  # approved: off
+    case = matched_case(session)
+
+    assert event_body(session, Event.CASE_APPROVED, case)["email"] is None
+
+
+def test_rejecting_queues_an_event(client: TestClient, session: Session) -> None:
+    case = matched_case(session)
+
+    client.post(
+        f"/api/match-cases/{case.id}/decision",
+        json={"decision": "reject", "note": "Wrong delivery address."},
+    )
+
+    assert queued_events(session, case) == ["case.rejected"]
 
 
 def test_the_worker_posts_the_event_with_the_secret(

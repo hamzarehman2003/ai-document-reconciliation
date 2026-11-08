@@ -1,5 +1,10 @@
 """Test stand-ins for outside services (no network, no quota, known answers)."""
 
+import io
+import urllib.error
+import urllib.request
+from typing import Any
+
 from app.llm.base import ExtractionResult, PreparedDocument
 from app.llm.email import EmailDraft, VendorEmailFacts
 from app.llm.schema import DocumentExtraction, ExtractedLineItem
@@ -83,3 +88,19 @@ class FakeEmailWriter:
             subject=f"Invoice {facts.invoice_number}: please check",
             body=f"Dear {facts.vendor_name},\n\n{problems}\n\n{facts.sender_name}",
         )
+
+
+class FakeN8n:
+    """Stands in for urlopen: remembers the request, or fails with a status."""
+
+    def __init__(self, status: int = 200) -> None:
+        self.status = status
+        self.requests: list[urllib.request.Request] = []
+
+    def __call__(self, request: urllib.request.Request, timeout: float) -> Any:
+        self.requests.append(request)
+        if self.status >= 400:
+            raise urllib.error.HTTPError(
+                request.full_url, self.status, "error", {}, io.BytesIO()
+            )
+        return io.BytesIO()  # a context manager, like a real response

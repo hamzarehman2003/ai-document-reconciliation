@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.auth import User
 from app.models import Batch, Document, DocumentStatus, DocumentType, LineItem
+from app.schemas.email_settings import EmailSettingsData
+from app.services.email_settings import save
 
 VENDOR = "Apex Office Supplies"
 ISSUE_DATE = date(2026, 3, 2)
@@ -105,3 +107,12 @@ def add_three_way_set(
         issue_date=issue_date,
     )
     return order, receipt, invoice
+
+
+def use_email_settings(session: Session, **changes: object) -> EmailSettingsData:
+    """Save email settings for this test (the defaults plus `changes`), so a row
+    saved in the dev database can't change the result. Rolled back afterwards."""
+    data = EmailSettingsData.model_validate(changes)
+    save(session, data, SARA, actor_email="")
+    session.flush()
+    return data

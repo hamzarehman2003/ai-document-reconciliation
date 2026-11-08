@@ -119,12 +119,22 @@ The full spec is in `01_ai_document_processing_automation.md`. Follow it, but ke
   and exported as JSON to `n8n/workflows/`. From inside the container our API is `http://host.docker.internal:8001`.
 - Inbound: `POST /api/webhooks/inbound` (`app/routes/webhooks.py`) takes files + `sender`/`subject` and uses
   `store_uploads()` from `routes/batches.py`, the same flow as the Upload page. It needs the `X-API-Key` header
-  (`INTAKE_API_KEY` in `.env`, checked by `require_intake_key()` in `app/auth.py`); the key can only upload.
-  Uploads are recorded as "n8n (email intake)".
+  (`INTAKE_API_KEY` in `.env`, checked by `require_intake_key()` in `app/auth.py`); the key can only upload and
+  report errors. Uploads are recorded as "n8n (email intake)". A sender not on the Settings allowed-senders list
+  gets 403 and an `email_skipped` audit event.
+- `POST /api/webhooks/automation-error` (same key): n8n's error workflow reports a failed run; it is logged
+  (`automation_failed`, actor "n8n") and the reply holds the email to send the admins (`failure_email()`).
 - Outbound: `app/services/webhooks.py`. `queue_event()` adds a `send_webhook` job in the same transaction as the
-  action (`case.approved` in `review.decide()`, `case.needs_review` in `match_invoice()` when the status changes to it);
-  the worker builds the JSON (`event_body()`) when sending and POSTs it to `N8N_WEBHOOK_URL` with `X-Webhook-Secret`.
-  4xx → `PermanentJobError`; n8n down/5xx → retried. Empty URL = off. Tests fake `urlopen`, never call n8n.
+  action (`case.approved`/`case.rejected` in `review.decide()`, `case.needs_review` in `match_invoice()` when the
+  status changes to it); the worker builds the JSON (`event_body()`) when sending and POSTs it to `N8N_WEBHOOK_URL`
+  with `X-Webhook-Secret`. 4xx → `PermanentJobError`; n8n down/5xx → retried. Empty URL = off. Tests fake `urlopen`
+  (`FakeN8n` in `tests/fakes.py`), never call n8n. Events are in `app/services/events.py`.
+- Email settings (one row, `email_settings`, edited on the Settings page via `/api/settings/email`): alert
+  recipients, reply-to, which events email, subject/intro/details/closing with `{placeholders}`, allowed senders.
+  The app writes the email (`app/services/email_settings.py` + pure `email_templates.py`) and puts it in the event
+  as `email` (None = don't send); n8n only sends it. Placeholders are replaced by name only, never `str.format`.
+  Tests that depend on settings call `use_email_settings()` (`tests/factories.py`) so the dev row can't leak in.
+  A demo reset keeps the settings.
 - n8n credentials (Gmail app password, the API key) live only in n8n, never in an exported workflow file.
 
 ## Database

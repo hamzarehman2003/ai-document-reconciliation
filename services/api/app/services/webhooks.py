@@ -8,24 +8,21 @@ sent only if the action was saved, and a failed send is retried by the worker
 import json
 import urllib.error
 import urllib.request
-from enum import StrEnum
 from typing import Any
 
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import Job, MatchCase
+from app.schemas.email_settings import RenderedEmail
+from app.services.email_settings import case_link, email_for
+from app.services.events import Event
 from app.services.job_queue import PermanentJobError
 from app.services.summary import summarize
 from app.storage import LocalStorage
 
 SEND_WEBHOOK_JOB = "send_webhook"
 TIMEOUT_SECONDS = 10
-
-
-class Event(StrEnum):
-    CASE_APPROVED = "case.approved"
-    CASE_NEEDS_REVIEW = "case.needs_review"
 
 
 def queue_event(session: Session, event: Event, case: MatchCase) -> None:
@@ -46,14 +43,18 @@ def send_webhook(session: Session, storage: LocalStorage, payload: dict) -> None
     case = session.get(MatchCase, payload["case_id"])
     if case is None:
         raise PermanentJobError("The match case no longer exists.")
-    body = json.dumps(event_body(Event(payload["event"]), case)).encode()
-    post(settings.n8n_webhook_url, body)
+    body = event_body(session, Event(payload["event"]), case)
+    post(settings.n8n_webhook_url, json.dumps(body).encode())
 
 
-def event_body(event: Event, case: MatchCase) -> dict[str, Any]:
-    """What n8n receives: enough for a sheet row or an alert, without a lookup."""
+def event_body(session: Session, event: Event, case: MatchCase) -> dict[str, Any]:
+    """What n8n receives: enough for a sheet row or an alert, without a lookup.
+
+    `email` is the finished alert email (None when this event sends none).
+    """
     invoice = case.invoice
     summary = summarize(case)
+    email = email_for(session, event, case)
     return {
         "event": event.value,
         "case_id": case.id,
@@ -73,8 +74,14 @@ def event_body(event: Event, case: MatchCase) -> dict[str, Any]:
         "reviewed_by": case.reviewed_by,
         "reviewed_at": case.reviewed_at.isoformat() if case.reviewed_at else None,
         "review_note": case.review_note,
-        "link": f"{settings.web_url}/review/{invoice.id}",
+        "link": case_link(case),
+        "email": email.model_dump() if email else None,
     }
+
+
+def email_only_body(email: RenderedEmail) -> dict[str, Any]:
+    """A test event: only an email, no invoice (n8n sends the email and stops)."""
+    return {"event": Event.TEST.value, "email": email.model_dump()}
 
 
 def post(url: str, body: bytes) -> None:
