@@ -100,7 +100,8 @@ every mistake and the limits of the test are in [docs/evaluation.md](docs/evalua
 
 ## Run locally
 
-Requirements: Python 3.12, Node.js 20+, Docker Desktop.
+Requirements: Python 3.12, Node.js 20+, Docker Desktop. Full step-by-step guide with checks and
+troubleshooting (also for AI coding agents): [SETUP.md](SETUP.md).
 
 Login uses [Supabase Auth](https://supabase.com/auth) (free): create a project, and under
 Authentication → Sign In / Providers → Email you can turn off "Confirm email" for instant sign-ups.

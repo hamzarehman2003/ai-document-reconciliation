@@ -161,6 +161,7 @@ The full spec is in `01_ai_document_processing_automation.md`. Follow it, but ke
   `venv/Scripts/python -m pip install -r requirements.txt`.
 
 ## Commands
+- New computer / fresh clone: follow `SETUP.md` (step by step, with what the person must provide).
 - Database: `docker compose up -d db`, then from `services/api`: `../../venv/Scripts/alembic upgrade head`
 - New migration (from `services/api`): `../../venv/Scripts/alembic revision --autogenerate --rev-id 0002 -m "what changed"`
   (next free number), then review the generated file and run `alembic check`.
