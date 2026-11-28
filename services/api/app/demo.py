@@ -14,7 +14,6 @@ import sys
 
 from sqlalchemy import func, select
 
-from app.auth import INTAKE_ACTOR
 from app.config import settings
 from app.db import SessionLocal
 from app.models import Job, JobStatus
@@ -29,6 +28,9 @@ from app.services.demo import (
 from app.services.uploads import create_batch_from_uploads
 from app.storage import get_storage
 from app.worker import process_next_job
+
+# Who the seeded uploads are recorded as (not n8n: a script loads them).
+SEED_ACTOR = Actor("Demo data")
 
 
 def main() -> int:
@@ -53,9 +55,9 @@ def main() -> int:
                 session,
                 storage,
                 files,
-                f"Email intake: {', '.join(file.filename for file in files)}",
+                f"Demo data: {', '.join(file.filename for file in files)}",
                 settings.max_upload_mb,
-                uploaded_by=INTAKE_ACTOR,
+                uploaded_by=SEED_ACTOR,
             )
         print(f"Loaded {len(seed_sets())} document sets.")
 
