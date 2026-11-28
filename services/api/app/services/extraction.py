@@ -33,6 +33,10 @@ def extract_document(
     cached = find_cached_extraction(session, document.checksum)
     if cached is not None:
         data = DocumentExtraction.model_validate(cached.data)
+        if cached.document_id is None:
+            # Its document was deleted (e.g. a demo reset): this one takes it over,
+            # so its page and the dashboard show how it was read.
+            cached.document = document
     else:
         prepared = prepare_document(
             storage.path(document.storage_key),

@@ -13,7 +13,7 @@ export default function ActivityPage() {
       <PageHeader
         eyebrow="Records"
         title="Activity"
-        description="Every upload, AI read, correction, decision and export, with who did it and when."
+        description="Every upload, AI read, correction, decision, export and automation, with who did it and when."
       />
       {/* The timeline reads ?mine=1 from the URL, so it sits inside <Suspense>. */}
       <Suspense fallback={<Skeleton className="h-96" />}>

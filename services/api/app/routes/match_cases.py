@@ -6,10 +6,22 @@ from sqlalchemy.orm import selectinload
 
 from app.auth import CurrentUserDep
 from app.db import SessionDep
+from app.llm.base import PermanentExtractionError
 from app.models import MatchCase, MatchStatus
-from app.schemas.match import DecisionRequest, MatchCaseDetail, MatchCaseOut
+from app.schemas.match import (
+    DecisionRequest,
+    LineComparisonOut,
+    MatchCaseDetail,
+    MatchCaseOut,
+    VendorEmailOut,
+)
 from app.services.matching import lock_matching, match_all
 from app.services.review import NoteRequiredError, ReviewNotAllowedError, decide
+from app.services.vendor_email import (
+    NothingToRaiseError,
+    UntrustedDraftError,
+    draft_vendor_email,
+)
 
 router = APIRouter(prefix="/api/match-cases", tags=["match cases"])
 
@@ -46,6 +58,38 @@ def get_match_case(session: SessionDep, case_id: int) -> MatchCaseDetail:
     if case is None:
         raise HTTPException(404, "Match case not found.")
     return MatchCaseDetail.from_case(case)
+
+
+@router.get("/{case_id}/lines")
+def get_match_case_lines(session: SessionDep, case_id: int) -> LineComparisonOut:
+    """Each item ordered, received and billed, with the problems on its values."""
+    case = session.get(MatchCase, case_id)
+    if case is None:
+        raise HTTPException(404, "Match case not found.")
+    return LineComparisonOut.from_case(case)
+
+
+@router.post("/{case_id}/vendor-email")
+def draft_email_to_vendor(
+    session: SessionDep, user: CurrentUserDep, case_id: int
+) -> VendorEmailOut:
+    """An AI-worded email asking the vendor about the problems (not sent)."""
+    case = session.get(MatchCase, case_id)
+    if case is None:
+        raise HTTPException(404, "Match case not found.")
+    try:
+        draft = draft_vendor_email(case, user.name)
+    except NothingToRaiseError as error:
+        raise HTTPException(409, str(error)) from error
+    except UntrustedDraftError as error:
+        raise HTTPException(502, str(error)) from error
+    except PermanentExtractionError as error:
+        raise HTTPException(503, str(error)) from error
+    except (RuntimeError, ValueError) as error:
+        raise HTTPException(
+            503, "The AI is busy right now. Please try again in a moment."
+        ) from error
+    return VendorEmailOut(subject=draft.subject, body=draft.body)
 
 
 @router.post("/{case_id}/decision")

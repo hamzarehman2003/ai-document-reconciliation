@@ -8,6 +8,7 @@ import { Stamp } from "@/components/ledger/stamp";
 import { DocumentStatusStamp } from "@/components/ledger/status-stamps";
 import { MatchPanel } from "@/components/match-panel";
 import { PageViewer } from "@/components/page-viewer";
+import { LineComparison } from "@/components/review/line-comparison";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,7 +30,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { DocumentDetail } from "@/lib/api";
+import type { DocumentDetail, MatchCase } from "@/lib/api";
 import {
   DOC_TYPE_LABELS,
   formatDate,
@@ -103,6 +104,7 @@ function ExtractedData({ document: initial }: { document: DocumentDetail }) {
   const [document, setDocument] = useState(initial);
   const [selected, setSelected] = useState<string | null>(null);
   const [matchRefresh, setMatchRefresh] = useState(0);
+  const [matchCase, setMatchCase] = useState<MatchCase | null>(null);
   const located = new Set(document.evidence.map((item) => item.field));
   // Later corrections overwrite earlier ones: the latest per field is in effect.
   const corrections = new Map(document.corrections.map((item) => [item.field, item]));
@@ -151,137 +153,148 @@ function ExtractedData({ document: initial }: { document: DocumentDetail }) {
   ];
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <div className="lg:sticky lg:top-4 lg:self-start">
-        <PageViewer
-          documentId={document.id}
-          pageCount={document.page_count ?? 1}
-          evidence={document.evidence}
-          selected={selected}
+    <div className="flex flex-col gap-6">
+      {/* The whole width, so ordered / received / billed fit side by side. */}
+      {matchCase && (
+        <LineComparison
+          caseId={matchCase.id}
+          updatedAt={matchCase.updated_at}
+          onSelectField={setSelected}
         />
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-6">
-        {document.doc_type === "invoice" && (
-          <MatchPanel
-            invoiceId={document.id}
-            onSelectField={setSelected}
-            refreshKey={matchRefresh}
+      )}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <div className="lg:sticky lg:top-4 lg:self-start">
+          <PageViewer
+            documentId={document.id}
+            pageCount={document.page_count ?? 1}
+            evidence={document.evidence}
+            selected={selected}
           />
-        )}
-
-        <p className="text-xs text-muted-foreground">
-          Click a value to see where it is on the page. Use the pencil to correct it.
-        </p>
-
-        <div className="grid grid-cols-2 gap-2">
-          {fields.map(([label, field, shown, raw]) => (
-            <Selectable
-              key={field}
-              active={selected === field}
-              onSelect={() => select(field)}
-              className="rounded-md border px-3 py-2"
-            >
-              <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                {label}
-                {unconfirmed(field, raw) && <MissingMark />}
-              </span>
-              <span className="block truncate text-sm">{editable(field, shown, raw)}</span>
-            </Selectable>
-          ))}
         </div>
 
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>SKU</TableHead>
-              <TableHead>Description</TableHead>
-              {isReceipt && <TableHead className="text-right">Ordered</TableHead>}
-              <TableHead className="text-right">{isReceipt ? "Received" : "Qty"}</TableHead>
-              {!isReceipt && <TableHead className="text-right">Unit price</TableHead>}
-              {!isReceipt && <TableHead className="text-right">Amount</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {document.line_items.map((item) => {
-              const row = `line_items.${item.position}`;
-              const quantity = (value: string | null) =>
-                value === null ? null : formatQuantity(value);
-              return (
-                <TableRow
-                  key={item.position}
-                  onClick={() => select(row)}
-                  className={cn(
-                    "cursor-pointer",
-                    selected === row && "bg-warning/10 hover:bg-warning/15",
-                  )}
-                >
-                  <TableCell className="numeric text-xs text-muted-foreground">
-                    <span className="inline-flex items-center gap-1">
-                      {orDash(item.sku)}
-                      {!located.has(`${row}.sku`) && <MissingMark />}
-                    </span>
-                  </TableCell>
-                  <TableCell className="whitespace-normal">{item.description}</TableCell>
-                  {isReceipt && (
-                    <TableCell className="text-right">
-                      {editable(
-                        `${row}.quantity_ordered`,
-                        formatQuantity(item.quantity_ordered),
-                        quantity(item.quantity_ordered),
-                      )}
-                    </TableCell>
-                  )}
-                  <TableCell className="text-right">
-                    {editable(`${row}.quantity`, formatQuantity(item.quantity), quantity(item.quantity))}
-                  </TableCell>
-                  {!isReceipt && (
-                    <TableCell className="text-right">
-                      {editable(
-                        `${row}.unit_price`,
-                        formatMoney(item.unit_price, document.currency),
-                        item.unit_price,
-                      )}
-                    </TableCell>
-                  )}
-                  {!isReceipt && (
-                    <TableCell className="text-right">
-                      {editable(
-                        `${row}.line_total`,
-                        formatMoney(item.line_total, document.currency),
-                        item.line_total,
-                      )}
-                    </TableCell>
-                  )}
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+        <div className="flex min-w-0 flex-col gap-6">
+          {document.doc_type === "invoice" && (
+            <MatchPanel
+              invoiceId={document.id}
+              onSelectField={setSelected}
+              refreshKey={matchRefresh}
+              onCaseChange={setMatchCase}
+            />
+          )}
 
-        {!isReceipt && (
-          <div className="ml-auto flex w-full max-w-xs flex-col gap-1 text-sm">
-            {totals.map(([label, field, value], index) => (
-              <div key={field}>
-                {index === totals.length - 1 && <Separator className="my-1" />}
-                <Selectable
-                  active={selected === field}
-                  onSelect={() => select(field)}
-                  className={cn(
-                    "flex justify-between rounded px-2 py-0.5",
-                    field === "total" ? "font-semibold" : "text-muted-foreground",
-                  )}
-                >
-                  <span className="inline-flex items-center gap-1">
-                    {label}
-                    {unconfirmed(field, value) && <MissingMark />}
-                  </span>
-                  {editable(field, formatMoney(value, document.currency), value)}
-                </Selectable>
-              </div>
+          <p className="text-xs text-muted-foreground">
+            Click a value to see where it is on the page. Use the pencil to correct it.
+          </p>
+
+          <div className="grid grid-cols-2 gap-2">
+            {fields.map(([label, field, shown, raw]) => (
+              <Selectable
+                key={field}
+                active={selected === field}
+                onSelect={() => select(field)}
+                className="rounded-md border px-3 py-2"
+              >
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  {label}
+                  {unconfirmed(field, raw) && <MissingMark />}
+                </span>
+                <span className="block truncate text-sm">{editable(field, shown, raw)}</span>
+              </Selectable>
             ))}
           </div>
-        )}
+
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>SKU</TableHead>
+                <TableHead>Description</TableHead>
+                {isReceipt && <TableHead className="text-right">Ordered</TableHead>}
+                <TableHead className="text-right">{isReceipt ? "Received" : "Qty"}</TableHead>
+                {!isReceipt && <TableHead className="text-right">Unit price</TableHead>}
+                {!isReceipt && <TableHead className="text-right">Amount</TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {document.line_items.map((item) => {
+                const row = `line_items.${item.position}`;
+                const quantity = (value: string | null) =>
+                  value === null ? null : formatQuantity(value);
+                return (
+                  <TableRow
+                    key={item.position}
+                    onClick={() => select(row)}
+                    className={cn(
+                      "cursor-pointer",
+                      selected === row && "bg-warning/10 hover:bg-warning/15",
+                    )}
+                  >
+                    <TableCell className="numeric text-xs text-muted-foreground">
+                      <span className="inline-flex items-center gap-1">
+                        {orDash(item.sku)}
+                        {!located.has(`${row}.sku`) && <MissingMark />}
+                      </span>
+                    </TableCell>
+                    <TableCell className="whitespace-normal">{item.description}</TableCell>
+                    {isReceipt && (
+                      <TableCell className="text-right">
+                        {editable(
+                          `${row}.quantity_ordered`,
+                          formatQuantity(item.quantity_ordered),
+                          quantity(item.quantity_ordered),
+                        )}
+                      </TableCell>
+                    )}
+                    <TableCell className="text-right">
+                      {editable(`${row}.quantity`, formatQuantity(item.quantity), quantity(item.quantity))}
+                    </TableCell>
+                    {!isReceipt && (
+                      <TableCell className="text-right">
+                        {editable(
+                          `${row}.unit_price`,
+                          formatMoney(item.unit_price, document.currency),
+                          item.unit_price,
+                        )}
+                      </TableCell>
+                    )}
+                    {!isReceipt && (
+                      <TableCell className="text-right">
+                        {editable(
+                          `${row}.line_total`,
+                          formatMoney(item.line_total, document.currency),
+                          item.line_total,
+                        )}
+                      </TableCell>
+                    )}
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+
+          {!isReceipt && (
+            <div className="ml-auto flex w-full max-w-xs flex-col gap-1 text-sm">
+              {totals.map(([label, field, value], index) => (
+                <div key={field}>
+                  {index === totals.length - 1 && <Separator className="my-1" />}
+                  <Selectable
+                    active={selected === field}
+                    onSelect={() => select(field)}
+                    className={cn(
+                      "flex justify-between rounded px-2 py-0.5",
+                      field === "total" ? "font-semibold" : "text-muted-foreground",
+                    )}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      {label}
+                      {unconfirmed(field, value) && <MissingMark />}
+                    </span>
+                    {editable(field, formatMoney(value, document.currency), value)}
+                  </Selectable>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

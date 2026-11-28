@@ -82,6 +82,8 @@ CurrentUserDep = Annotated[User, Depends(get_current_user)]
 
 # Automations don't log in: they send a key, and can only upload documents.
 INTAKE_ACTOR = Actor("n8n (email intake)")
+# Errors reported by any n8n workflow (with the same key).
+AUTOMATION_ACTOR = Actor("n8n")
 
 
 def require_intake_key(

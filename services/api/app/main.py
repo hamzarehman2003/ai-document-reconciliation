@@ -12,6 +12,7 @@ from app.routes import (
     health,
     jobs,
     match_cases,
+    settings,
     webhooks,
 )
 
@@ -21,5 +22,14 @@ app = FastAPI(title="InvoiceIQ API", version="0.1.0")
 # Everything else needs a signed-in user.
 app.include_router(health.router)
 app.include_router(webhooks.router)
-for module in (batches, documents, jobs, match_cases, audit, exports, dashboard):
+for module in (
+    batches,
+    documents,
+    jobs,
+    match_cases,
+    audit,
+    exports,
+    dashboard,
+    settings,
+):
     app.include_router(module.router, dependencies=[Depends(get_current_user)])

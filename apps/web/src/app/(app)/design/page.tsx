@@ -22,6 +22,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -30,6 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
 export const metadata: Metadata = { title: "Design system" };
@@ -176,6 +178,10 @@ export default function DesignPage() {
         <div className="grid max-w-lg gap-3">
           <Input placeholder="Search vendor or invoice number" />
           <Textarea placeholder="Why are you rejecting this invoice?" />
+          <div className="flex items-center gap-3">
+            <Switch id="design-switch" defaultChecked />
+            <Label htmlFor="design-switch">Email me when an invoice needs review</Label>
+          </div>
         </div>
       </Section>
 

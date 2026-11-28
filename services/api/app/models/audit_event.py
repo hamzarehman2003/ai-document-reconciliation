@@ -23,11 +23,16 @@ class AuditAction(StrEnum):
     CASE_REOPENED = "case_reopened"
     DECISION_RESET = "decision_reset"
     CASE_EXPORTED = "case_exported"
+    SETTINGS_CHANGED = "settings_changed"
+    EMAIL_SKIPPED = "email_skipped"  # the intake refused a sender
+    AUTOMATION_FAILED = "automation_failed"  # an n8n workflow reported an error
 
 
 class AuditObject(StrEnum):
     DOCUMENT = "document"
     MATCH_CASE = "match_case"
+    SETTINGS = "settings"
+    AUTOMATION = "automation"  # object_id is always 0
 
 
 class AuditEvent(Base):

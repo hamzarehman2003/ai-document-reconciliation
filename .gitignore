@@ -1,5 +1,10 @@
 # Secrets
 .env
+n8n/secrets/*
+!n8n/secrets/README.md
+
+# Backups of the n8n volume
+n8n/backup/
 
 # Downloaded and generated datasets (large, can be recreated)
 data/raw/
@@ -18,3 +23,6 @@ __pycache__/
 # Node / Next.js
 node_modules/
 .next/
+
+# Local database backups (made before a demo reset)
+data/backups/

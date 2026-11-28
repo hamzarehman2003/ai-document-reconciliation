@@ -22,7 +22,7 @@ from app.models import Job, JobStatus
 from app.storage import LocalStorage, get_storage
 from app.worker import process_next_job
 from factories import TEST_USER
-from fakes import FakeExtractor
+from fakes import FakeEmailWriter, FakeExtractor
 
 
 @pytest.fixture(autouse=True)
@@ -30,6 +30,14 @@ def fake_extractor(monkeypatch: pytest.MonkeyPatch) -> FakeExtractor:
     """Used by every test automatically, so tests never call the real AI."""
     fake = FakeExtractor()
     monkeypatch.setattr("app.services.extraction.get_extractor", lambda: fake)
+    return fake
+
+
+@pytest.fixture(autouse=True)
+def fake_email_writer(monkeypatch: pytest.MonkeyPatch) -> FakeEmailWriter:
+    """Used by every test automatically, so drafting emails never calls the AI."""
+    fake = FakeEmailWriter()
+    monkeypatch.setattr("app.services.vendor_email.get_email_writer", lambda: fake)
     return fake
 
 

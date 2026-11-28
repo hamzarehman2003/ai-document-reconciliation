@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CircleAlert, TriangleAlert } from "lucide-react";
 
 import { Stamp } from "@/components/ledger/stamp";
 import { MatchStamp } from "@/components/ledger/status-stamps";
+import { ReviewNavigator } from "@/components/review/review-navigator";
+import { VendorEmailDialog } from "@/components/review/vendor-email-dialog";
 import { VerdictBanner } from "@/components/review/verdict-banner";
 import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
 import { Textarea } from "@/components/ui/textarea";
 import {
   decideMatchCase,
@@ -16,6 +19,7 @@ import {
   type MatchCase,
 } from "@/lib/api";
 import { describe } from "@/lib/audit";
+import { useShortcuts } from "@/lib/use-shortcuts";
 import { cn } from "@/lib/utils";
 
 const POLL_MS = 3000;
@@ -28,13 +32,19 @@ type Props = {
   onSelectField: (field: string) => void;
   /** Changes after a value was corrected: check the match again. */
   refreshKey: number;
+  /** Told about every newly loaded version of the case (e.g. for the line table). */
+  onCaseChange?: (matchCase: MatchCase | null) => void;
 };
 
 /** The invoice checked against its purchase order and goods receipts, and the decision. */
-export function MatchPanel({ invoiceId, onSelectField, refreshKey }: Props) {
+export function MatchPanel({ invoiceId, onSelectField, refreshKey, onCaseChange }: Props) {
   const [matchCase, setMatchCase] = useState<MatchCase | null>(null);
   const [history, setHistory] = useState<AuditEvent[]>([]);
   const [error, setError] = useState(false);
+
+  useEffect(() => {
+    onCaseChange?.(matchCase);
+  }, [matchCase, onCaseChange]);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,6 +103,7 @@ export function MatchPanel({ invoiceId, onSelectField, refreshKey }: Props) {
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-4">
+      <ReviewNavigator invoiceId={invoiceId} refreshKey={matchCase.review_status} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="eyebrow">3-way match</span>
         <MatchCaseStamp matchCase={matchCase} />
@@ -132,6 +143,9 @@ export function MatchPanel({ invoiceId, onSelectField, refreshKey }: Props) {
           })}
         </ul>
       )}
+      {matchCase.discrepancies.length > 0 && (
+        <VendorEmailDialog caseId={matchCase.id} vendorName={matchCase.vendor_name} />
+      )}
 
       <ReviewControls matchCase={matchCase} onDecided={handleDecided} />
       <History events={history} />
@@ -149,6 +163,31 @@ function ReviewControls({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const noteBox = useRef<HTMLTextAreaElement>(null);
+  const pending = matchCase.review_status === "pending";
+  const blocked = matchCase.waiting_for.length > 0;
+
+  /** A or R pressed: decide, or first ask for the note the decision needs. */
+  function decideByKey(decision: "approve" | "reject") {
+    if (!pending || busy) return;
+    if (decision === "approve" && blocked) {
+      setError("Wait for the purchase order and goods receipt before approving.");
+      return;
+    }
+    const needsNote = decision === "reject" || matchCase.discrepancies.length > 0;
+    if (needsNote && !note.trim()) {
+      setError(
+        decision === "reject"
+          ? "Add a note saying why it's rejected, then press R again."
+          : "Add a note saying why it's approved despite the problems, then press A again.",
+      );
+      noteBox.current?.focus();
+      return;
+    }
+    send(decision);
+  }
+
+  useShortcuts({ a: () => decideByKey("approve"), r: () => decideByKey("reject") });
 
   async function send(decision: "approve" | "reject" | "reopen") {
     setBusy(true);
@@ -184,11 +223,12 @@ function ReviewControls({
     );
   }
 
-  const blocked = matchCase.waiting_for.length > 0;
   return (
     <div className="flex flex-col gap-2 border-t pt-3">
       <Textarea
+        ref={noteBox}
         value={note}
+        onKeyDown={(event) => event.key === "Escape" && event.currentTarget.blur()}
         onChange={(event) => setNote(event.target.value)}
         placeholder={
           matchCase.discrepancies.length > 0
@@ -210,6 +250,9 @@ function ReviewControls({
         <Button size="sm" variant="outline" onClick={() => send("reject")} disabled={busy}>
           Reject
         </Button>
+        <span className="ml-auto hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex">
+          <Kbd>A</Kbd> approve <Kbd>R</Kbd> reject <Kbd>Esc</Kbd> leave the note
+        </span>
       </div>
     </div>
   );

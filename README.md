@@ -15,6 +15,7 @@ Interactive docs: http://localhost:8001/docs
 | Method | Path | What it does |
 |---|---|---|
 | POST | `/api/batches` | Upload 1–20 PDF/PNG/JPEG files; each is checked, de-duplicated, stored and queued |
+| POST | `/api/batches/sample` | Upload the built-in sample invoice, PO and goods receipt (the "Try with sample documents" button) |
 | GET | `/api/batches` | Recent batches with document counts |
 | GET | `/api/batches/{id}` | One batch with its documents |
 | GET | `/api/documents/{id}` | One document with the data the AI read (type, number, vendor, dates, totals, line items) and where each value is on the page |
@@ -24,7 +25,9 @@ Interactive docs: http://localhost:8001/docs
 | GET | `/api/jobs?status=…` | Background jobs: queued, running, done or failed, with attempts and last error |
 | GET | `/api/match-cases?status=…&invoice_id=…` | 3-way match cases (one per invoice) with the problems found |
 | GET | `/api/match-cases/{id}` | One case with its invoice, purchase order and goods receipt |
+| GET | `/api/match-cases/{id}/lines` | The case line by line: each item ordered, received and billed, with the problems on its values |
 | POST | `/api/match-cases/refresh` | Check every invoice again (after changing rules or tolerances) |
+| POST | `/api/match-cases/{id}/vendor-email` | An AI-worded email asking the vendor about the problems (from the case's facts; never sent) |
 | POST | `/api/match-cases/{id}/decision` | Approve (OK to pay), reject or reopen, with a note |
 | PATCH | `/api/documents/{id}/fields` | Correct a value the AI misread; the 3-way match is checked again |
 | GET | `/api/audit-events?document_id=…` | Everything that happened to a document and its match, and who did it |
@@ -59,6 +62,11 @@ decision, the decision is reset so nobody approves something they didn't see. Mi
 correction is kept even if the AI reads the document again, and the match is re-checked automatically. Every action
 (upload, AI read, correction, status change, approval) is written to an **audit log** with who did it and when.
 
+**Email to the vendor:** on a flagged invoice, one click drafts a polite email to the vendor about
+the problems (Gemini words it; the facts come from the rules). Any number in the draft that isn't in
+those facts gets the draft refused, so the AI can't slip in an amount nobody checked. The reviewer edits
+and copies it; nothing is sent automatically.
+
 **Export and dashboard:** approved invoices download as Excel (an Invoices sheet and a Line items sheet, real
 numbers and dates, frozen header, filters) or CSV, ready for an accounting system; invoices approved despite a
 problem keep its code in the export. The dashboard endpoint gives the match rate (share of invoices that needed no
@@ -92,7 +100,8 @@ every mistake and the limits of the test are in [docs/evaluation.md](docs/evalua
 
 ## Run locally
 
-Requirements: Python 3.12, Node.js 20+, Docker Desktop.
+Requirements: Python 3.12, Node.js 20+, Docker Desktop. Full step-by-step guide with checks and
+troubleshooting (also for AI coding agents): [SETUP.md](SETUP.md).
 
 Login uses [Supabase Auth](https://supabase.com/auth) (free): create a project, and under
 Authentication → Sign In / Providers → Email you can turn off "Confirm email" for instant sign-ups.
@@ -122,6 +131,23 @@ npm install
 npm run dev
 ```
 
+## Email automation (n8n, free and local)
+
+n8n (self-hosted, free) reads invoices from a mailbox and sends the alert emails. It sets itself
+up from `.env` on every start, so on any computer it is:
+
+1. In `.env`: `GMAIL_ADDRESS` + `GMAIL_APP_PASSWORD` (a Gmail
+   [App password](https://myaccount.google.com/apppasswords)), `N8N_OWNER_EMAIL` + `N8N_OWNER_PASSWORD`
+   (your n8n login), `INTAKE_API_KEY`, `WEBHOOK_SECRET` and
+   `N8N_WEBHOOK_URL=http://localhost:5678/webhook/invoiceiq-events`. Optional: `GOOGLE_SHEET_ID` plus the
+   key in `n8n/secrets/google-service-account.json` for a sheet of approved invoices.
+2. `docker compose up -d n8n`: it creates the login, the credentials and the three workflows, and publishes them.
+3. Start the API and the worker, then in the app open **Settings**: add who gets alerts, change the email's
+   wording if you like, and press **Send test email**.
+
+Email an invoice with its PDFs to the Gmail address: one batch appears on the Upload page a few seconds later.
+Details, placeholders and how to edit a workflow: [n8n/workflows/README.md](n8n/workflows/README.md).
+
 ## Demo dataset
 
 The 3-way match demo needs documents that belong together, so we generate them:
@@ -135,6 +161,23 @@ venv/Scripts/python -m scripts.generate_dataset --sets 50 --seed 42
 ```
 
 All companies and documents are fictional.
+
+## Demo data
+
+`data/samples/` holds fictional generated documents that are committed: `try/` is the set behind the
+**Try with sample documents** button, `seed/` the sets for a ready-made demo workspace. To reset the
+workspace to that demo state (for a video take or a public demo), stop the worker and run:
+
+```bash
+cd services/api
+../../venv/Scripts/python -m app.demo --yes   # deletes ALL documents, cases and activity first
+```
+
+It loads the seed sets, reads and matches them, and approves/rejects a few as the demo user
+(`DEMO_USER_ID` / `DEMO_USER_NAME` in `.env`). AI results are cached by file and survive the reset,
+so it makes no AI calls after the first time (about 40 seconds).
+
+Recording the demo video (setup, reset between takes, shot list): [docs/demo-video.md](docs/demo-video.md).
 
 ## Checks
 

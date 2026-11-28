@@ -2,6 +2,8 @@
 
 Used for auditing, tracking token usage, and as a cache: the same file
 (same checksum) with the same prompt version is never sent to the AI twice.
+The cache outlives its document: deleting a document (e.g. a demo reset) only
+unlinks its extractions, so uploading the same file again costs no AI call.
 """
 
 from datetime import datetime
@@ -21,8 +23,8 @@ class Extraction(Base):
     __tablename__ = "extractions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    document_id: Mapped[int] = mapped_column(
-        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    document_id: Mapped[int | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="SET NULL"), index=True
     )
     checksum: Mapped[str] = mapped_column(String(64), index=True)
     model: Mapped[str] = mapped_column(String(100))
@@ -35,4 +37,4 @@ class Extraction(Base):
         DateTime(timezone=True), server_default=func.now()
     )
 
-    document: Mapped["Document"] = relationship(back_populates="extractions")
+    document: Mapped["Document | None"] = relationship(back_populates="extractions")

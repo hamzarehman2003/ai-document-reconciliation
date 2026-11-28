@@ -28,10 +28,14 @@ The full spec is in `01_ai_document_processing_automation.md`. Follow it, but ke
 ## AI extraction
 - Everything that talks to an AI model lives in `app/llm/`. The rest of the app only calls
   `get_extractor().extract(PreparedDocument)` and gets an `ExtractionResult` back.
+- Vendor emails: `get_email_writer().draft_vendor_email(VendorEmailFacts)` (`app/llm/email.py`) only words
+  an email; `app/services/vendor_email.py` gives it the case's facts and refuses a draft with any standalone
+  number the facts don't contain. Nothing is sent. Tests use the autouse `fake_email_writer` fixture.
 - The JSON shape the model must return is `app/llm/schema.py`; the instruction is `app/llm/prompt.py`.
   Bump `PROMPT_VERSION` when either changes (old cached results are then ignored).
 - The AI only reads. All checks (totals, matching) are plain Python rules.
 - Results are cached in `extractions` by file checksum + prompt version: never call Gemini twice for one file.
+  Cache rows outlive their document (FK `SET NULL`); a new document with the same file takes the row over.
 - Tests never call the real API: the autouse `fake_extractor` fixture (`tests/fakes.py`) replaces it.
 - Gemini errors: 408/429/5xx and network problems → normal exception (retried); other API errors and a
   missing key → `PermanentExtractionError` (document fails with a clear message).
@@ -111,17 +115,35 @@ The full spec is in `01_ai_document_processing_automation.md`. Follow it, but ke
 - "Try the demo" logs into a shared demo account (`NEXT_PUBLIC_DEMO_*`); its password is public by design.
 
 ## Automations (n8n)
-- n8n runs in Docker Compose (`invoiceiq-n8n`, http://localhost:5678); workflows are built in its browser canvas
-  and exported as JSON to `n8n/workflows/`. From inside the container our API is `http://host.docker.internal:8001`.
-- Inbound: `POST /api/webhooks/inbound` (`app/routes/webhooks.py`) takes files + `sender`/`subject` and uses
-  `store_uploads()` from `routes/batches.py`, the same flow as the Upload page. It needs the `X-API-Key` header
-  (`INTAKE_API_KEY` in `.env`, checked by `require_intake_key()` in `app/auth.py`); the key can only upload.
-  Uploads are recorded as "n8n (email intake)".
+- n8n runs in Docker Compose (`invoiceiq-n8n`, http://localhost:5678); workflows are exported as JSON to
+  `n8n/workflows/` with `__PLACEHOLDERS__` for per-computer values (see its README). Three workflows: email intake,
+  events, and the error workflow of both. Keep their ids. From inside the container our API is
+  `http://host.docker.internal:8001`.
+- Inbound: `POST /api/webhooks/inbound` (multipart) and `POST /api/webhooks/inbound-json` (files as base64; n8n uses
+  this, because its HTTP node can't send several files under one field) in `app/routes/webhooks.py`. Both use the
+  same flow as the Upload page (`store_uploads()`/`store_incoming()` in `routes/batches.py`). They need the `X-API-Key` header
+  (`INTAKE_API_KEY` in `.env`, checked by `require_intake_key()` in `app/auth.py`); the key can only upload and
+  report errors. Uploads are recorded as "n8n (email intake)". A sender not on the Settings allowed-senders list
+  gets 403 and an `email_skipped` audit event.
+- `POST /api/webhooks/automation-error` (same key): n8n's error workflow reports a failed run; it is logged
+  (`automation_failed`, actor "n8n") and the reply holds the email to send the admins (`failure_email()`).
 - Outbound: `app/services/webhooks.py`. `queue_event()` adds a `send_webhook` job in the same transaction as the
-  action (`case.approved` in `review.decide()`, `case.needs_review` in `match_invoice()` when the status changes to it);
-  the worker builds the JSON (`event_body()`) when sending and POSTs it to `N8N_WEBHOOK_URL` with `X-Webhook-Secret`.
-  4xx → `PermanentJobError`; n8n down/5xx → retried. Empty URL = off. Tests fake `urlopen`, never call n8n.
-- n8n credentials (Gmail app password, the API key) live only in n8n, never in an exported workflow file.
+  action (`case.approved`/`case.rejected` in `review.decide()`, `case.needs_review` in `match_invoice()` when the
+  status changes to it); the worker builds the JSON (`event_body()`) when sending and POSTs it to `N8N_WEBHOOK_URL`
+  with `X-Webhook-Secret`. 4xx → `PermanentJobError`; n8n down/5xx → retried. Empty URL = off. Tests fake `urlopen`
+  (`FakeN8n` in `tests/fakes.py`), never call n8n. Events are in `app/services/events.py`.
+- Email settings (one row, `email_settings`, edited on the Settings page via `/api/settings/email`): alert
+  recipients, reply-to, which events email, subject/intro/details/closing with `{placeholders}`, allowed senders.
+  The app writes the email (`app/services/email_settings.py` + pure `email_templates.py`) and puts it in the event
+  as `email` (None = don't send); n8n only sends it. Placeholders are replaced by name only, never `str.format`.
+  Tests that depend on settings call `use_email_settings()` (`tests/factories.py`) so the dev row can't leak in.
+  A demo reset keeps the settings.
+- n8n credentials (Gmail app password, the API key) live only in n8n and `.env`, never in an exported workflow file.
+- Setup on start: compose runs `n8n/setup/entrypoint.sh` (owner login from `N8N_OWNER_*`, credentials with fixed ids
+  and placeholders filled by `render.mjs`, import + `publish:workflow` only when the rendered workflows changed;
+  nothing is imported while `GMAIL_ADDRESS` is empty). Only the variables listed in `docker-compose.yml` reach n8n.
+  `versionId` is derived from the rendered content: n8n publishes by versionId, so reusing one would keep old content.
+  `*.sh` must keep LF line endings (`.gitattributes`). Google key: `n8n/secrets/` (git-ignored).
 
 ## Database
 - SQLAlchemy 2 typed models in `app/models/` (one file per table, all imported in `app/models/__init__.py`).
@@ -139,6 +161,7 @@ The full spec is in `01_ai_document_processing_automation.md`. Follow it, but ke
   `venv/Scripts/python -m pip install -r requirements.txt`.
 
 ## Commands
+- New computer / fresh clone: follow `SETUP.md` (step by step, with what the person must provide).
 - Database: `docker compose up -d db`, then from `services/api`: `../../venv/Scripts/alembic upgrade head`
 - New migration (from `services/api`): `../../venv/Scripts/alembic revision --autogenerate --rev-id 0002 -m "what changed"`
   (next free number), then review the generated file and run `alembic check`.
@@ -149,6 +172,9 @@ The full spec is in `01_ai_document_processing_automation.md`. Follow it, but ke
 - Ports 3000 and 8000 are taken by the user's other Docker project (Grafana, inference API). Don't use them.
 - Demo dataset: `venv/Scripts/python -m scripts.generate_dataset --sets 50 --seed 42` → `data/generated/` (git-ignored)
 - Accuracy report: from `services/api`, `../../venv/Scripts/python -m app.evaluation` → `docs/evaluation.md`
+- n8n: `docker compose up -d n8n` (sets itself up from `.env`); `docker logs invoiceiq-n8n | grep invoiceiq` shows the setup.
+- Demo reset (deletes everything, loads `data/samples/seed/`, stop the worker first): from `services/api`,
+  `../../venv/Scripts/python -m app.demo --yes`. Samples and demo logic: `app/services/demo.py`.
 - Python checks: `venv/Scripts/ruff format services scripts`, `venv/Scripts/ruff check services scripts`, `venv/Scripts/python -m pytest`
 - Web checks: from `apps/web`, `npm run lint` and `npx tsc --noEmit`
 

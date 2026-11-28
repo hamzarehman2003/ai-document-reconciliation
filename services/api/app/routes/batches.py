@@ -14,6 +14,7 @@ from app.db import SessionDep
 from app.models import Batch
 from app.schemas.batch import BatchDetail, BatchSummary, UploadResponse
 from app.services.audit import Actor
+from app.services.demo import SAMPLE_BATCH_NAME, try_samples
 from app.services.uploads import (
     IncomingFile,
     NoFilesAcceptedError,
@@ -52,15 +53,42 @@ def store_uploads(
 ) -> UploadResponse:
     """The upload flow shared by this page's upload and automations (n8n):
     the same limits, checks and answers, whoever sends the files."""
-    if len(files) > settings.max_files_per_batch:
-        raise HTTPException(
-            400, f"Upload at most {settings.max_files_per_batch} files at once."
-        )
-
+    check_file_count(len(files))
     incoming = [
         IncomingFile(filename=file.filename or "file", content=file.file.read())
         for file in files
     ]
+    return store_incoming(session, storage, incoming, batch_name, uploaded_by)
+
+
+def check_file_count(count: int) -> None:
+    """400 when more files arrive at once than one batch may hold."""
+    if count > settings.max_files_per_batch:
+        raise HTTPException(
+            400, f"Upload at most {settings.max_files_per_batch} files at once."
+        )
+
+
+@router.post("/sample", status_code=201)
+def upload_sample_documents(
+    session: SessionDep, storage: StorageDep, user: CurrentUserDep
+) -> UploadResponse:
+    """Upload the built-in sample invoice, purchase order and goods receipt
+    (fictional), through the same flow as any upload."""
+    return store_incoming(
+        session, storage, try_samples(), SAMPLE_BATCH_NAME, user.actor
+    )
+
+
+def store_incoming(
+    session: Session,
+    storage: LocalStorage,
+    incoming: list[IncomingFile],
+    batch_name: str,
+    uploaded_by: Actor,
+) -> UploadResponse:
+    """Store files that were read already; 400 with every file's result when
+    none was accepted (e.g. all duplicates)."""
     try:
         batch, results = create_batch_from_uploads(
             session,

@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.models import MatchCase, MatchStatus, ReviewStatus
 from app.rules.types import Code, Severity
 from app.schemas.document import DocumentOut
+from app.services.comparison import Cell, case_lines
 from app.services.review import Decision
 from app.services.summary import Verdict, summarize
 
@@ -102,3 +103,52 @@ class MatchCaseDetail(MatchCaseOut):
             ),
             goods_receipts=[DocumentOut.model_validate(r) for r in case.goods_receipts],
         )
+
+
+class CellProblemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    cell: Cell
+    code: Code
+    message: str
+
+
+class LineRowOut(BaseModel):
+    """One item: ordered (PO), received (all receipts), billed (invoice).
+    null = not known yet (no PO or receipt) or not on that document."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    sku: str | None
+    description: str
+    invoice_position: int | None
+    ordered: Decimal | None
+    order_price: Decimal | None
+    received: Decimal | None
+    billed: Decimal | None
+    billed_price: Decimal | None
+    billed_total: Decimal | None
+    problems: list[CellProblemOut]
+
+
+class LineComparisonOut(BaseModel):
+    """A case line by line, for the comparison table on the invoice page."""
+
+    has_purchase_order: bool
+    has_goods_receipts: bool
+    rows: list[LineRowOut]
+
+    @classmethod
+    def from_case(cls, case: MatchCase) -> "LineComparisonOut":
+        return cls(
+            has_purchase_order=case.purchase_order is not None,
+            has_goods_receipts=bool(case.goods_receipts),
+            rows=[LineRowOut.model_validate(row) for row in case_lines(case)],
+        )
+
+
+class VendorEmailOut(BaseModel):
+    """A draft email to the vendor; nothing is sent."""
+
+    subject: str
+    body: str
